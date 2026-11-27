@@ -7,6 +7,7 @@ import { liveProject } from "../admission/repo.js";
 import { externalReviewOf } from "../reviews/external-rows.js";
 import { waitingExternalReviewRows } from "../reviews/external-waiting.js";
 import { type ProjectHolds, projectHolds } from "../reviews/holds.js";
+import { heldBack } from "../schedules/held-back.js";
 import { templateSampleProjects } from "../template-studio/repo.js";
 import { setAsideProjects } from "../uploads/repo.js";
 import { postsWaiting } from "./attention-posts.js";
@@ -104,6 +105,7 @@ export function needsAttention(deps: AttentionDeps, now: Date): readonly Attenti
   ];
   const aside = setAsideProjects(db);
   const samples = templateSampleProjects(db);
+  const blocking = schedulesHeldBack(deps);
   return sources
     .flatMap(([source, entries]) => {
       try {
@@ -119,7 +121,34 @@ export function needsAttention(deps: AttentionDeps, now: Date): readonly Attenti
       (entry) =>
         entry.projectId === null || (!aside.has(entry.projectId) && !samples.has(entry.projectId)),
     )
+    .map((entry) => {
+      const names = entry.projectId === null ? undefined : blocking.get(entry.projectId);
+      return names === undefined
+        ? entry
+        : {
+            ...entry,
+            reason: `${entry.reason} Until this video finishes, ${names.map((name) => `the schedule “${name}”`).join(" and ")} skips its runs.`,
+          };
+    })
     .toSorted((a, b) => a.since.localeCompare(b.since));
+}
+
+// The schedules each unfinished video of an earlier run holds back (`schedules/held-back.ts`):
+// said on that video's entries, since a schedule skips its runs until the video finishes.
+function schedulesHeldBack(deps: AttentionDeps): ReadonlyMap<string, readonly string[]> {
+  const names = new Map<string, string[]>();
+  try {
+    for (const one of heldBack(deps.db)) {
+      const listed = names.get(one.projectId) ?? [];
+      if (!listed.includes(one.scheduleName))
+        names.set(one.projectId, [...listed, one.scheduleName]);
+    }
+  } catch (error) {
+    deps.log.write("error", "attention.source", {
+      detail: `needs_attention left out which schedules wait on a video because reading them failed: ${causedBy(error)}`,
+    });
+  }
+  return names;
 }
 
 function titles(db: DatabaseSync): ReadonlyMap<string, string> {

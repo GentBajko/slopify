@@ -4,6 +4,7 @@ import type { StandaloneLlm } from "../../kernel/runner/standalone.js";
 import type { TemplateMakeDeps } from "../designs/template-make.js";
 import type { DraftStartDeps } from "../play-drafts/model.js";
 import type { ProjectTemplate } from "../project-templates/model.js";
+import type { HeldRunOutcome } from "../rebuild/continue-held.js";
 import type { ScheduleRun, ScheduleSummary, ScheduleTemplateGate } from "./schema.js";
 
 export type { ScheduleCreate, ScheduleRun, ScheduleSummary, ScheduleUpdate } from "./schema.js";
@@ -38,6 +39,9 @@ export interface ScheduleDeps extends DraftStartDeps {
   // What a design schedule makes its pieces with; absent, its runs say designs aren't
   // available. A function, because `main.ts` builds the designs after the schedules.
   readonly designs?: (() => TemplateMakeDeps | undefined) | undefined;
+  // A made-ahead run a restart stopped, continued on its day as Continue the run would
+  // (`rebuild/continue-held.ts`). Absent (tests, older wiring): the day only lifts its own hold.
+  readonly continueRun?: ((projectId: string) => Promise<HeldRunOutcome>) | undefined;
 }
 export type ScheduleResult<T> =
   | { readonly ok: true; readonly value: T }

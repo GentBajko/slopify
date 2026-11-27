@@ -178,9 +178,10 @@ it("counts a project as prepared only while its schedule's own hold keeps it for
   }
 });
 
-// A step a restart held stops the run short of its day's hold: it reads Stopped, not Prepared,
-// and stays Stopped, with Continue the run offered, once its day takes the hold away.
-it("reads a prepared run a restart stopped as Stopped, before its day and on it", async () => {
+// A step a restart held stops the run short of its day's hold: it reads Stopped, not Prepared.
+// Its day is the go-ahead, so the day continues it as Continue the run would
+// (`rebuild/continue-held.ts`); what that couldn't do is said on the run.
+it("reads a prepared run a restart stopped as Stopped, and its day continues it", async () => {
   const { h, deps, scheduleId } = scheduled();
   try {
     const prepared = await prepareTopic(deps, { scheduleId, title: "First topic" });
@@ -196,9 +197,54 @@ it("reads a prepared run a restart stopped as Stopped, before its day and on it"
     const holds = () => projectHolds(db, { projectId: prepared.projectId });
     expect([...holds().stopped]).toEqual([prepared.projectId]);
     expect([...holds().prepared]).toEqual([]);
-    await createScheduleRunner(deps).tick(new Date("2026-09-12T00:01:30.000Z"));
+    const continued: string[] = [];
+    const refusal =
+      "Its day couldn't continue it. Check the provider. Open it in Projects and press Continue the run.";
+    await createScheduleRunner({
+      ...deps,
+      continueRun: async (projectId) => {
+        continued.push(projectId);
+        return { kind: "refused", sentence: refusal };
+      },
+    }).tick(new Date("2026-09-12T00:01:30.000Z"));
+    expect(continued).toEqual([prepared.projectId]);
     expect(count(h, "SELECT count(*) AS n FROM prepared_videos")).toBe(0);
+    // Refused, it stays Stopped, and the run says why and what to press.
     expect([...holds().stopped]).toEqual([prepared.projectId]);
+    expect(db.prepare("SELECT status,error,project_ids_json FROM schedule_runs").get()).toEqual({
+      status: "succeeded",
+      error: refusal,
+      project_ids_json: JSON.stringify([prepared.projectId]),
+    });
+  } finally {
+    h.close();
+  }
+});
+
+// A project of the same title made by hand is the person's: its day takes it, but only a video
+// the schedule made ahead is continued by itself.
+it("continues by itself only a project its schedule made ahead", async () => {
+  const { h, deps, scheduleId } = scheduled();
+  try {
+    const prepared = await prepareTopic(deps, { scheduleId, title: "First topic" });
+    if (!prepared.ok) throw new Error(prepared.reason);
+    const { db } = h.deps;
+    db.prepare("DELETE FROM prepared_videos").run();
+    db.prepare("UPDATE stages SET state='pending' WHERE project_id=? AND state!='skipped'").run(
+      prepared.projectId,
+    );
+    const continued: string[] = [];
+    await createScheduleRunner({
+      ...deps,
+      continueRun: async (projectId) => {
+        continued.push(projectId);
+        return { kind: "continued" };
+      },
+    }).tick(new Date("2026-09-12T00:01:30.000Z"));
+    expect(
+      String(db.prepare("SELECT project_ids_json FROM schedule_runs").get()?.project_ids_json),
+    ).toBe(JSON.stringify([prepared.projectId]));
+    expect(continued).toEqual([]);
   } finally {
     h.close();
   }

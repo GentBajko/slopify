@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { errorText } from "../../kernel/errors.js";
 import { derive } from "../../kernel/runner/graph.js";
 import { projectPaused, stagesOf } from "../admission/repo.js";
 import { render } from "../admission/substitute.js";
@@ -179,11 +180,17 @@ export function preparedProject(
 
 // The scheduled day for a prepared video: its own Before Video hold is taken away, so the
 // video renders as soon as what it needs is done. A Before Video checkpoint the template had
-// stays for the person to approve.
-export function continuePrepared(
-  deps: ScheduleDeps,
+// stays for the person to approve. The day is the go-ahead for a video made ahead: one a restart
+// stopped goes on as Continue the run would take it on (`continueHeldRun`), never past a Pause
+// or a person's checkpoint. What it couldn't continue is said in a sentence for the run.
+export async function continuePrepared(
+  deps: Parameters<typeof changeCheckpoints>[0] & Pick<ScheduleDeps, "runner" | "continueRun">,
   prepared: { readonly projectId: string; readonly release: boolean },
-): void {
+): Promise<string | undefined> {
+  const madeAhead =
+    deps.db
+      .prepare("SELECT 1 FROM prepared_videos WHERE project_id=? LIMIT 1")
+      .get(prepared.projectId) !== undefined;
   if (prepared.release) {
     const head = currentRevisionId(deps.db, prepared.projectId);
     if (head !== undefined) {
@@ -195,7 +202,27 @@ export function continuePrepared(
   }
   // Continued once: the topic is used, and the project is now the run's.
   deps.db.prepare("DELETE FROM prepared_videos WHERE project_id=?").run(prepared.projectId);
+  let sentence: string | undefined;
+  if (madeAhead && deps.continueRun !== undefined) {
+    try {
+      const outcome = await deps.continueRun(prepared.projectId);
+      if (outcome.kind === "refused") sentence = outcome.sentence;
+    } catch (error) {
+      deps.log.write("error", "schedule.continue", {
+        projectId: prepared.projectId,
+        detail: errorText(error),
+      });
+      sentence =
+        "This run took the video made ahead but couldn't continue it, because Slopify hit an internal error. Open it in Projects and press Continue the run.";
+    }
+    if (sentence !== undefined)
+      deps.log.write("warn", "schedule.continue", {
+        projectId: prepared.projectId,
+        detail: sentence,
+      });
+  }
   deps.runner.tick(prepared.projectId);
+  return sentence;
 }
 
 // Which of a schedule's topics are prepared, and their projects, for the topic list.

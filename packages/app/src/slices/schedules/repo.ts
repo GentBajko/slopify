@@ -424,7 +424,7 @@ export function settleTerminalScheduleRuns(db: DatabaseSync, settledAt: string):
   });
 }
 
-function projectIsActive(db: DatabaseSync, projectId: string): boolean {
+export function projectIsActive(db: DatabaseSync, projectId: string): boolean {
   // A project in the trash takes no part in a schedule's overlap: it cannot run there.
   if (!projectExists(db, projectId)) return false;
   const state = derive(stagesOf(db, projectId), projectPaused(db, projectId));

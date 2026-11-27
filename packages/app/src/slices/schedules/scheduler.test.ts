@@ -113,7 +113,9 @@ it("skips a later occurrence until every project from the prior dispatch is term
       { status: "succeeded", error: null },
       {
         status: "skipped",
-        error: "Skipped because the previous run of this schedule was still going.",
+        // Its project reads Stopped: the skip names it and the button that moves it on.
+        error:
+          "Skipped because the video of an earlier run, “First topic”, stopped before it finished, as a restart leaves a run. Open it in Projects and press Continue the run; this schedule's runs go ahead again once it finishes.",
       },
     ]);
 
@@ -277,7 +279,8 @@ it("reports a failed finalization and recovers its running occurrence on the nex
       },
       {
         status: "skipped",
-        error: "Skipped because the previous run of this schedule was still going.",
+        error:
+          "Skipped because the video of an earlier run, “Supplied”, stopped before it finished, as a restart leaves a run. Open it in Projects and press Continue the run; this schedule's runs go ahead again once it finishes.",
       },
     ]);
   } finally {

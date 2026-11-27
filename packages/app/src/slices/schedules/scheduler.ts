@@ -4,6 +4,7 @@ import { createDraft } from "../play-drafts/service.js";
 import { startPlayDraft } from "../play-drafts/start.js";
 import { nextOccurrence } from "./calendar.js";
 import { claimDesignRun } from "./design-run.js";
+import { overlapSentence } from "./held-back.js";
 import type { ClaimedScheduleRun, ScheduleDeps } from "./model.js";
 import { missedGraceMs } from "./next-run.js";
 import { continuePrepared, preparedProject, scheduledDocument, scheduledTitle } from "./prepare.js";
@@ -153,7 +154,7 @@ function claim(
       endedAt: skip ? now.toISOString() : null,
       error: skip
         ? overlapping
-          ? "Skipped because the previous run of this schedule was still going."
+          ? overlapSentence(deps.db, schedule.id)
           : occurrence
             ? "Skipped because Slopify was not running at the scheduled time."
             : (noTopic ?? notReady)
@@ -193,10 +194,15 @@ async function execute(deps: ScheduleDeps, claimed: ClaimedScheduleRun): Promise
       topic !== undefined,
     );
     if (prepared !== undefined) {
-      continuePrepared(deps, prepared);
       run = { ...run, projectIds: [prepared.projectId] };
       recordRunDispatch(deps.db, run, deps.clock.now().toISOString(), topic);
-      updateRun(deps.db, { ...run, status: "succeeded", endedAt: deps.clock.now().toISOString() });
+      const stuck = await continuePrepared(deps, prepared);
+      updateRun(deps.db, {
+        ...run,
+        status: "succeeded",
+        endedAt: deps.clock.now().toISOString(),
+        ...(stuck === undefined ? {} : { error: stuck }),
+      });
       return;
     }
     const draft = createDraft(deps, { id: deps.uuid(), document: fresh });

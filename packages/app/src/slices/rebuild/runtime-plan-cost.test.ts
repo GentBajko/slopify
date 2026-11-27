@@ -9,6 +9,9 @@ import { retainedNarrationPieces } from "./narration-history.js";
 import { narrationCatalogue, narrationFixture } from "./runtime-narration.fake.js";
 import { executionPlan, executionView, forgetPlanInputs } from "./runtime-plan.js";
 
+// Each test voices a whole project first, which takes over five seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 // Every finished step (each picture, each check, each narration chunk) writes to the
 // database, so the plan is derived again after every one of them: some 500 times a video, a
 // dozen videos at once. What each derivation reads must cost what changed, not what the whole
