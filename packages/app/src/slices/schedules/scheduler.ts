@@ -3,6 +3,7 @@ import { reviewDraft } from "../play-drafts/review.js";
 import { createDraft } from "../play-drafts/service.js";
 import { startPlayDraft } from "../play-drafts/start.js";
 import { nextOccurrence } from "./calendar.js";
+import { continueStopped } from "./continue-stopped.js";
 import { claimDesignRun } from "./design-run.js";
 import { overlapSentence } from "./held-back.js";
 import type { ClaimedScheduleRun, ScheduleDeps } from "./model.js";
@@ -35,6 +36,8 @@ export interface ScheduleRunner {
 
 export function createScheduleRunner(deps: ScheduleDeps): ScheduleRunner {
   let ticking = false;
+  // The first tick after Slopify starts continues the schedule's videos a restart stopped.
+  let restarted = true;
   // ceiling: one entry per schedule generating now.
   const generations = new Set<Promise<unknown>>();
   const stopping = new AbortController();
@@ -82,6 +85,14 @@ export function createScheduleRunner(deps: ScheduleDeps): ScheduleRunner {
           "The previous schedule tick could not record this run's result.",
         );
         startGenerations(now);
+        if (restarted) {
+          restarted = false;
+          const continued = await continueStopped(deps);
+          if (continued.length > 0)
+            deps.log.write("info", "schedule.continue", {
+              detail: `Continued ${String(continued.length)} scheduled video(s) a restart stopped.`,
+            });
+        }
         const due = dueSchedules(deps.db, now.toISOString());
         const claimed = due.flatMap((schedule) => claim(deps, schedule, now));
         const settled = await Promise.allSettled(claimed.map((entry) => execute(deps, entry)));

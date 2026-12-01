@@ -207,7 +207,8 @@ it("reads a prepared run a restart stopped as Stopped, and its day continues it"
         return { kind: "refused", sentence: refusal };
       },
     }).tick(new Date("2026-09-12T00:01:30.000Z"));
-    expect(continued).toEqual([prepared.projectId]);
+    // Tried twice: once as Slopify starts (`continueStopped`), once by its day.
+    expect(continued).toEqual([prepared.projectId, prepared.projectId]);
     expect(count(h, "SELECT count(*) AS n FROM prepared_videos")).toBe(0);
     // Refused, it stays Stopped, and the run says why and what to press.
     expect([...holds().stopped]).toEqual([prepared.projectId]);

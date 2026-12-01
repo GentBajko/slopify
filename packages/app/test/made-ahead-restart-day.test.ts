@@ -7,6 +7,7 @@ import { changeCheckpoints } from "../src/slices/checkpoints/change.js";
 import { recoverCheckpointWork } from "../src/slices/checkpoints/recovery.js";
 import { continueHeldRun } from "../src/slices/rebuild/continue-held.js";
 import { projectHolds } from "../src/slices/reviews/holds.js";
+import { continueStopped } from "../src/slices/schedules/continue-stopped.js";
 import { overlapSentence } from "../src/slices/schedules/held-back.js";
 import { continuePrepared } from "../src/slices/schedules/prepare.js";
 import { activeRun } from "../src/slices/schedules/repo.js";
@@ -219,6 +220,76 @@ it("never starts paid work nobody started on its day, and says so", {
     expect(spoken()).toBe(1);
     expect(asked.length).toBe(calls);
     expect(holds().stopped).toEqual(new Set([h.projectId]));
+  } finally {
+    h.close();
+  }
+});
+
+// A restart no longer leaves a schedule's videos Stopped until someone presses Continue the run
+// or their day comes: once Slopify is back, each one a restart stopped goes on as Continue the
+// run would take it on (`continueStopped`), with the same limits as the day.
+it("after a restart, a made-ahead video goes back to waiting for its day without Continue the run", {
+  timeout: 60_000,
+}, async () => {
+  const { h, deps, settle, video, holds, spoken } = await madeAheadThenRestart(true);
+  try {
+    expect(holds().stopped).toEqual(new Set([h.projectId]));
+    const continued = await continueStopped({
+      ...deps,
+      continueRun: (projectId) => continueHeldRun(deps, projectId),
+    });
+    expect(continued).toEqual([h.projectId]);
+    await settle();
+    expect(holds().stopped).toEqual(new Set());
+    expect(holds().prepared.has(h.projectId)).toBe(true);
+    // Its day hasn't come: the video waits, and nothing was voiced again.
+    expect(video()).toEqual([]);
+    expect(spoken()).toBe(1);
+  } finally {
+    h.close();
+  }
+});
+
+it("after a restart, a video its schedule already took goes on and the next run isn't skipped", {
+  timeout: 60_000,
+}, async () => {
+  const { h, deps, settle, video, holds, runOfSchedule } = await madeAheadThenRestart(true);
+  try {
+    // Its day took it before the restart: the run owns it and its own hold is gone.
+    runOfSchedule();
+    deps.db.prepare("DELETE FROM prepared_videos WHERE project_id=?").run(h.projectId);
+    const head = current(deps, h.projectId).revision.id;
+    changeCheckpoints(deps, { projectId: h.projectId, revisionId: head, stages: [] });
+    expect(holds().stopped).toEqual(new Set([h.projectId]));
+    await continueStopped({
+      ...deps,
+      continueRun: (projectId) => continueHeldRun(deps, projectId),
+    });
+    await settle();
+    expect(video()).toHaveLength(1);
+    expect(activeRun(deps.db, "s1", new Date().toISOString())).toBe(false);
+  } finally {
+    h.close();
+  }
+});
+
+it("after a restart, leaves a paused made-ahead video alone", { timeout: 60_000 }, async () => {
+  const { h, deps } = await madeAheadThenRestart(true);
+  try {
+    setProjectPaused(deps.db, h.projectId, true, new Date().toISOString());
+    const continued = await continueStopped({
+      ...deps,
+      continueRun: (projectId) => continueHeldRun(deps, projectId),
+    });
+    expect(continued).toEqual([]);
+    // What the restart held stays held: only the person's Continue the run lifts a Pause.
+    expect(
+      deps.db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM revision_work WHERE project_id=? AND state='pending' AND dispatch_state='held'",
+        )
+        .get(h.projectId),
+    ).not.toEqual({ n: 0 });
   } finally {
     h.close();
   }
