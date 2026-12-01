@@ -294,3 +294,33 @@ it("after a restart, leaves a paused made-ahead video alone", { timeout: 60_000 
     h.close();
   }
 });
+
+// A step running when Slopify stopped is marked failed, "interrupted" (`markInterruptedStages`),
+// and its work is held: the run read Failed after every restart until someone pressed Try again.
+// Once Slopify is back, a schedule's video failed only that way goes on like any it stopped.
+it("after a restart, a made-ahead video whose step was interrupted goes on instead of reading Failed", {
+  timeout: 60_000,
+}, async () => {
+  const { h, deps, settle, holds } = await madeAheadThenRestart(true);
+  try {
+    deps.db
+      .prepare(
+        "UPDATE stages SET state='failed', failure_reason='interrupted', finished_at='2026-09-12T00:00:00.000Z' WHERE project_id=? AND kind='audio'",
+      )
+      .run(h.projectId);
+    const continued = await continueStopped({
+      ...deps,
+      continueRun: (projectId) => continueHeldRun(deps, projectId),
+    });
+    expect(continued).toEqual([h.projectId]);
+    await settle();
+    expect(
+      deps.db
+        .prepare("SELECT state FROM stages WHERE project_id=? AND kind='audio'")
+        .get(h.projectId),
+    ).not.toEqual({ state: "failed" });
+    expect(holds().stopped).toEqual(new Set());
+  } finally {
+    h.close();
+  }
+});
