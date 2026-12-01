@@ -457,3 +457,20 @@ it("copies the picture to edit first, then the cast, and asks for that picture c
   expect(call?.args).toContain("view_image");
   expect(existsSync(directory)).toBe(false);
 });
+
+// Codex answers "429 Too Many Requests" when pictures are asked for faster than its per-minute
+// limit allows; quota is left. The step waits and draws again later (`retry-policy.ts`)
+// instead of using up its attempts in seconds and failing.
+it.each(["turn.failed", "error"])(
+  "waits out a 429 Too Many Requests in a %s event",
+  async (type) => {
+    const message = "exceeded retry limit, last status: 429 Too Many Requests";
+    const event = type === "error" ? { type, message } : { type, error: { message } };
+    const fake = fakeRun(() => {}, `${JSON.stringify(event)}\n`);
+    const error: unknown = await codexImage({ run: fake.run })
+      .generate(request())
+      .catch((e: unknown) => e);
+    expect(isProviderError(error) && error.fault.kind).toBe("rate_limit");
+    expect(String((error as Error).message)).toContain("429 Too Many Requests");
+  },
+);

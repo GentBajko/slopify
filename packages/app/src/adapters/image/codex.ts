@@ -78,6 +78,13 @@ function reviews(req: CodexImageRequest): boolean {
 // The binary's image tool (`ImagegenArgs`: prompt, referenced_image_paths,
 // num_last_images_to_include) takes each referenced image as an absolute path it reads
 // itself, so the copy sits in the job's own folder - the sandbox's writable, readable root.
+
+// Codex's per-minute limit ("429 Too Many Requests"), not the plan's usage limit
+// (`codexPlanLimit`): quota is left, so the step waits and draws again (`retry-policy.ts`).
+function throttled(message: string): boolean {
+  return /\b429\b|too many requests|rate.?limit/i.test(message);
+}
+
 export function codexReferencePath(directory: string, image: GeneratedImage): string {
   return join(directory, image.mime === "image/jpeg" ? "reference.jpg" : "reference.png");
 }
@@ -358,6 +365,11 @@ export function codexImage(deps: {
             if (login) throw login;
             const planLimit = codexPlanLimit(message, new Date());
             if (planLimit !== undefined) throw codexLimitError(message, planLimit);
+            if (throttled(message))
+              throw providerError({
+                kind: "rate_limit",
+                message: cliReported(binary, redact(message), imageNext),
+              });
             throw providerError({
               kind: /refus|content.policy|safety/i.test(message) ? "refusal" : "other",
               message: /refus|content.policy|safety/i.test(message)
@@ -371,6 +383,11 @@ export function codexImage(deps: {
             if (login) throw login;
             const planLimit = codexPlanLimit(message, new Date());
             if (planLimit !== undefined) throw codexLimitError(message, planLimit);
+            if (throttled(message))
+              throw providerError({
+                kind: "rate_limit",
+                message: cliReported(binary, redact(message), imageNext),
+              });
             throw providerError({
               kind: /image.generation|image tool|feature.*unavailable/i.test(message)
                 ? "unsupported"
