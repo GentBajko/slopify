@@ -12,6 +12,7 @@ export function retainedPreviewPlan(
   catalogue: Catalogue,
 ): RevisionWorkPlan {
   const current = executionPlan(deps, view, catalogue);
+  const planned = new Set(current.recipes.map((row) => row.key));
   const replacements = new Map<string, ResolvedWorkRecipe>();
   const groups = new Set<string>();
   const reservations = deps.db
@@ -35,6 +36,12 @@ export function retainedPreviewPlan(
     }
     const recipe = original.recipes.find((one) => one.key === piece.key);
     if (recipe === undefined) continue;
+    // A step admitted before what it waits on was planned (the narration's chunks before the
+    // article was written) waits, in its own version's plan, on a placeholder the head no longer
+    // has. Kept, it could never run and Choose what to make again refused it, so a restarted
+    // made-ahead video stayed Stopped; the head's own recipe takes its place. A running step
+    // keeps its exact input.
+    if (row.state !== "running" && recipe.dependsOn.some((key) => !planned.has(key))) continue;
     // Pre-1.5 requests embedded research in messages. Review a fresh document-based
     // request instead of re-admitting an input the current scheduler cannot match.
     // Running calls, accepted jobs and cached answers must retain their exact input.
