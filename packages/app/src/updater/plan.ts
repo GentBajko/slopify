@@ -59,7 +59,7 @@ export function installArgs(directory: string, version: string): readonly string
     "--globalconfig",
     join(directory, ".global-npmrc"),
     "--cache",
-    join(dirname(directory), "npm-cache"),
+    join(dirname(directory), npmCache),
     `${updatePackage}@${version}`,
   ];
 }
@@ -129,6 +129,12 @@ export async function activateUpdate(
 }
 
 const updateBackup = /^before-(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-\d+\.db$/;
+// SQLite's shared-memory and write-ahead files beside a backup: they belong to it and go with it.
+const backupSidecar =
+  /^(before-(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-\d+\.db)-(?:shm|wal)$/;
+// npm's download cache for installs (`installArgs`): it only speeds the next install and grows
+// with every update, so it goes once an update is in place.
+const npmCache = "npm-cache";
 
 export async function pruneUpdateArtifacts(
   dataDir: string,
@@ -155,7 +161,9 @@ export async function pruneUpdateArtifacts(
     const retainedVersion = entry.name === currentVersion || entry.name === rollbackVersion;
     const obsoleteInstall = isStableVersion(entry.name) && !retainedVersion;
     const obsoleteBackup = updateBackup.test(entry.name) && entry.name !== backupName;
-    if (obsoleteInstall || obsoleteBackup)
+    const sidecarOf = backupSidecar.exec(entry.name)?.[1];
+    const obsoleteSidecar = sidecarOf !== undefined && sidecarOf !== backupName;
+    if (obsoleteInstall || obsoleteBackup || obsoleteSidecar || entry.name === npmCache)
       await rm(join(updates, entry.name), { recursive: true, force: true });
   }
 }
