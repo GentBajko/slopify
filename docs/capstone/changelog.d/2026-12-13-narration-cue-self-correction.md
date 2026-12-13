@@ -1,0 +1,4 @@
+# Narration no longer fails on a sentence whose delivery notes the model corrected itself
+
+- **Narration finishes when the model corrects its own delivery notes.** Before voicing, Slopify asks the writing model for short delivery notes per sentence. Claude Opus sometimes answered with notes carrying an invented field, a line to itself such as "Wait, must not add extra fields.", and then the corrected notes. Slopify refused the whole reply with "Return a JSON object containing only cues.", every try, so one sentence held back the video's whole narration. The corrected notes are now used.
+- Technical: `validatePreparation` (`narration/preparation.ts`) checks the whole answer first, as before. When that fails and the answer opens and closes with a JSON object and holds more than one top-level object, the last one is checked in full and used if it passes. A fenced answer, or prose before the first or after the last object, is still refused.
