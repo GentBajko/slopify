@@ -183,7 +183,22 @@ export function codexImageInstructions(
   ].join("\n\n");
 }
 
-export function codexImageArgs(req: CodexImageRequest, directory: string): string[] {
+// Codex's own service tier for picture turns: SLOPIFY_CODEX_IMAGE_TIER=fast (Codex's "Fast",
+// sent as "priority": quicker, at a higher share of the plan) or flex. Unset keeps Codex's
+// default. Anything else is ignored rather than passed to the CLI.
+export function codexImageServiceTier(
+  env: Readonly<Record<string, string | undefined>>,
+): "priority" | "flex" | undefined {
+  const asked = env.SLOPIFY_CODEX_IMAGE_TIER ?? "";
+  if (asked === "fast" || asked === "priority") return "priority";
+  return asked === "flex" ? "flex" : undefined;
+}
+
+export function codexImageArgs(
+  req: CodexImageRequest,
+  directory: string,
+  serviceTier?: "priority" | "flex",
+): string[] {
   const review = reviews(req);
   const reference =
     req.reference === undefined ? undefined : codexReferencePath(directory, req.reference);
@@ -233,6 +248,7 @@ export function codexImageArgs(req: CodexImageRequest, directory: string): strin
       ? []
       : ["-c", `model_reasoning_effort="${req.thinking === "off" ? "none" : req.thinking}"`]),
     ...(req.model === codexImageModel.id ? [] : ["-m", req.model]),
+    ...(serviceTier === undefined ? [] : ["-c", `service_tier="${serviceTier}"`]),
     "--",
     codexImageInstructions(req, reference, directory),
   ];
@@ -314,7 +330,8 @@ export function codexImage(deps: {
           writeFileSync(path, picture.image.bytes, { mode: 0o600 });
         report();
         try {
-          run = deps.run(binary, codexImageArgs(req, directory), req.signal, {
+          const tier = codexImageServiceTier(deps.env ?? process.env);
+          run = deps.run(binary, codexImageArgs(req, directory, tier), req.signal, {
             cwd: directory,
             env,
           });

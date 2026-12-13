@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { isProviderError } from "../../kernel/ports/model.js";
 import type { CliRun, RunCli } from "../llm/run-cli.js";
-import { codexImage, codexImageArgs } from "./codex.js";
+import { codexImage, codexImageArgs, codexImageServiceTier } from "./codex.js";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==",
@@ -216,6 +216,23 @@ it("passes -m and the reasoning effort only when they are chosen", () => {
   const off = codexImageArgs({ ...request(), thinking: "off" }, "/job");
   expect(off).toContain('model_reasoning_effort="none"');
   expect(off).not.toContain("-m");
+});
+
+it("asks Codex for its Fast tier only when SLOPIFY_CODEX_IMAGE_TIER chooses it", () => {
+  expect(codexImageServiceTier({})).toBeUndefined();
+  expect(codexImageServiceTier({ SLOPIFY_CODEX_IMAGE_TIER: "" })).toBeUndefined();
+  expect(codexImageServiceTier({ SLOPIFY_CODEX_IMAGE_TIER: "fast" })).toBe("priority");
+  expect(codexImageServiceTier({ SLOPIFY_CODEX_IMAGE_TIER: "priority" })).toBe("priority");
+  expect(codexImageServiceTier({ SLOPIFY_CODEX_IMAGE_TIER: "flex" })).toBe("flex");
+  expect(codexImageServiceTier({ SLOPIFY_CODEX_IMAGE_TIER: 'x" -c y="z' })).toBeUndefined();
+
+  const plain = codexImageArgs(request(), "/job");
+  expect(plain.some((arg) => arg.startsWith("service_tier"))).toBe(false);
+  const fast = codexImageArgs(request(), "/job", "priority");
+  const at = fast.indexOf('service_tier="priority"');
+  expect(fast[at - 1]).toBe("-c");
+  // A setting, so it comes before the prompt.
+  expect(at).toBeLessThan(fast.indexOf("--"));
 });
 
 it("asks for a faithful detailed prompt, a review loop and one final image", () => {
