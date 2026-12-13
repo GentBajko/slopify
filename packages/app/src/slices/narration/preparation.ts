@@ -51,7 +51,49 @@ export function sourceSentences(source: string): readonly SourceSentence[] {
   );
 }
 
+// A model sometimes answers with cues, a note to itself ("Wait, must not add extra fields."),
+// then the cues again, corrected. Its last object is the answer it meant: that one is checked
+// in full. Anything else around the objects - a code fence, prose before the first or after
+// the last - is refused as before.
 export function validatePreparation(answer: string, source: string): CueResult {
+  const whole = validateAnswer(answer, source);
+  if (whole.ok) return whole;
+  const objects = topLevelObjects(answer);
+  const last = objects.at(-1);
+  if (objects.length < 2 || last === undefined) return whole;
+  const corrected = validateAnswer(last, source);
+  return corrected.ok ? corrected : whole;
+}
+
+// The answer's top-level JSON objects, in order, when it opens with one and closes with one;
+// otherwise none.
+function topLevelObjects(answer: string): readonly string[] {
+  const text = answer.trim();
+  if (!text.startsWith("{") || !text.endsWith("}")) return [];
+  const objects: string[] = [];
+  let depth = 0;
+  let start = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+    } else if (depth > 0 && char === '"') inString = true;
+    else if (char === "{") {
+      if (depth === 0) start = index;
+      depth++;
+    } else if (char === "}" && depth > 0) {
+      depth--;
+      if (depth === 0) objects.push(text.slice(start, index + 1));
+    }
+  }
+  return depth === 0 ? objects : [];
+}
+
+function validateAnswer(answer: string, source: string): CueResult {
   let raw: unknown;
   try {
     raw = JSON.parse(answer);
