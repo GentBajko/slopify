@@ -52,5 +52,5 @@ async function clearOwnLock(cacheDir: string): Promise<void> {
     if (hasErrnoCode(error, "ENOENT")) return;
     throw error;
   }
-  if (Number(owner) === process.pid) await rm(path, { force: true });
+  if (Number(owner.trim().split(/\s+/)[0]) === process.pid) await rm(path, { force: true });
 }
