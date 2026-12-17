@@ -70,6 +70,39 @@ describe("acquireInstanceLock", () => {
     expect(() => readFileSync(path, "utf8")).toThrow();
   });
 
+  // After a power cut the leftover lock names a pid that some other program soon gets.
+  it.runIf(process.platform === "linux")(
+    "reclaims a lock written before the last restart of the computer, though its pid is in use again",
+    () => {
+      const path = lockPath();
+      writeFileSync(path, `${process.ppid} 1000 0b6e4d5c-1111-4222-8333-444455556666\n`);
+
+      const lock = acquireInstanceLock(path);
+
+      expect(readFileSync(path, "utf8").trim().split(" ")[0]).toBe(String(process.pid));
+      lock.release();
+      expect(() => readFileSync(path, "utf8")).toThrow();
+    },
+  );
+
+  it.runIf(process.platform === "linux")(
+    "refuses a live holder that wrote its lock since the computer started",
+    () => {
+      const path = lockPath();
+      const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
+      writeFileSync(path, `${process.ppid} 1000 ${boot}\n`);
+
+      expect(() => acquireInstanceLock(path)).toThrow(/already running on this data directory/);
+    },
+  );
+
+  it("refuses a live holder whose lock doesn't say which start of the computer it is from", () => {
+    const path = lockPath();
+    writeFileSync(path, `${process.ppid} 1000\n`);
+
+    expect(() => acquireInstanceLock(path)).toThrow(/already running on this data directory/);
+  });
+
   it("reclaims a lock file that holds no readable pid", () => {
     const path = lockPath();
     writeFileSync(path, "");
