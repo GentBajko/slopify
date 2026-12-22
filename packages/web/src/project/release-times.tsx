@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, type ReactNode, useId, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useId, useState } from "react";
 import { readProjectReleases, readReleaseCalendar, saveRelease, swapRelease } from "@/api";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
@@ -11,6 +11,7 @@ import { Status } from "@/components/kit/status";
 import { useToast } from "@/components/kit/toast";
 import { fromZonedInput, zoneDiffers, zonedFormat, zonedInput, zoneName } from "@/lib/zoned";
 import { keys } from "@/queries";
+import { useSectionOpened } from "./section-opened.js";
 
 // The YouTube section's Release block: the day the long video and each short go public on
 // YouTube, kept by Slopify and typed by the person into Studio's Visibility step (or by the
@@ -36,6 +37,21 @@ const whenOptions: Intl.DateTimeFormatOptions = {
 // YouTube Studio.
 export function uploadName(short: number | null): string {
   return short === null || short === 0 ? "Video" : `Short ${String(short)}`;
+}
+
+// How long a page whose Release block is not opened waits before it reads the calendar, and how
+// long one reading serves every project page after it. A date saved, swapped or uploaded here
+// reads it again at once.
+const calendarAfterMs = 10_000;
+const calendarFreshMs = 10 * 60_000;
+
+function useAfter(ms: number): boolean {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setOver(true), ms);
+    return () => window.clearTimeout(timer);
+  }, [ms]);
+  return over;
 }
 
 interface Change {
@@ -65,10 +81,16 @@ export function ReleaseTimes({ projectId }: { readonly projectId: string }): Rea
       else next.delete(short);
       return next;
     });
-  // The other videos with a date, for Swap with….
+  // The other videos with a date, for Swap with…. Reading the calendar also gives every finished
+  // video without a date its time, so it is still read when the section is never opened, only
+  // later: the section on screen loads first.
+  const sectionOpened = useSectionOpened();
+  const settled = useAfter(calendarAfterMs);
   const calendar = useQuery({
     queryKey: [...keys.studioReleases, "swap", 8],
     queryFn: () => readReleaseCalendar(api, 8),
+    enabled: sectionOpened || settled,
+    staleTime: calendarFreshMs,
   });
   const others = (calendar.data?.entries ?? []).flatMap((entry) =>
     entry.project === null || entry.project.id === projectId

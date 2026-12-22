@@ -17,6 +17,7 @@ import { FileLink, TextLink } from "@/components/kit/link";
 import { List, ListRow } from "@/components/kit/list-row";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/kit/menu";
 import { Status } from "@/components/kit/status";
+import { previewUrl } from "@/lib/preview-url";
 import { cn } from "@/lib/utils";
 import { AddOutputDialog, addableChoices } from "./add-output.js";
 import { downloadWords } from "./parts.js";
@@ -289,7 +290,7 @@ function Preview({
         icons[kind]
       ) : (
         <img
-          src={picture.url}
+          src={previewUrl(picture.url)}
           alt=""
           className={cn(
             "object-cover",

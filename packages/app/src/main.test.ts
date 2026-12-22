@@ -243,6 +243,7 @@ describe("boot", { timeout: 30_000 }, () => {
       { version: 78 },
       { version: 79 },
       { version: 80 },
+      { version: 81 },
     ]);
     db.close();
   });

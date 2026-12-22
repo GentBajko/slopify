@@ -12,6 +12,7 @@ import {
   RevisionEditPanel,
   RevisionHistoryPanel,
 } from "./revision-workspace.js";
+import { OpenedSection } from "./section-opened.js";
 
 // What Edit settings opens, in the main column at its full width: the project's settings in the
 // same sections, order and words as Create, and its Versions. Pauses and checks is one of the
@@ -111,12 +112,14 @@ export function SettingsView({
           projectId={projectId}
           active={shown && tab === "versions"}
         />
-        <FreeSpaceOffer
-          projectId={projectId}
-          title={project.title}
-          status={project.status}
-          sample={sample}
-        />
+        <OpenedSection active={shown && tab === "versions"}>
+          <FreeSpaceOffer
+            projectId={projectId}
+            title={project.title}
+            status={project.status}
+            sample={sample}
+          />
+        </OpenedSection>
         <p className="m-0 flex flex-wrap items-center gap-2 text-small text-ink-2">
           <span>
             Project ID <span className="font-mono text-ink">{projectId}</span>

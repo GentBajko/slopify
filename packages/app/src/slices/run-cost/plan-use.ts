@@ -108,7 +108,8 @@ function kindUse(
         endMs: reading.endMs,
         tokens: reading.tokens,
       });
-  const everyReading = [...own, ...account.readings];
+  const before = pointsOf(kind, [...own, ...account.readings]);
+  const besideOf = overlapping([...calls.values()]);
 
   const points: Point[] = [];
   let used = 0;
@@ -116,15 +117,15 @@ function kindUse(
   let split = 0;
   let shared = 0;
   for (const reading of mine) {
-    const before = windowOf(reading.before, kind);
+    const own = windowOf(reading.before, kind);
     const after = windowOf(reading.after, kind);
-    if (before !== undefined) points.push({ atMs: reading.startMs, window: before });
+    if (own !== undefined) points.push({ atMs: reading.startMs, window: own });
     if (after !== undefined) points.push({ atMs: reading.endMs, window: after });
     if (legacy || reading.usageId === null) continue;
-    const start = before === undefined ? pointBefore(kind, reading, everyReading) : undefined;
-    if (start !== undefined) points.push(start);
-    const from = before ?? start?.window;
-    const spanStart = before === undefined ? start?.atMs : reading.startMs;
+    const start = own === undefined ? pointBefore(reading, before) : undefined;
+    if (start !== undefined) points.push({ atMs: start.atMs, window: start.window });
+    const from = own ?? start?.window;
+    const spanStart = own === undefined ? start?.atMs : reading.startMs;
     if (from === undefined || after === undefined || spanStart === undefined) {
       shared += 1;
       continue;
@@ -132,10 +133,7 @@ function kindUse(
     const rise = rolledOver(from, after, reading.endMs)
       ? after.usedPercent
       : after.usedPercent - from.usedPercent;
-    const beside = [...calls.values()].filter(
-      (call) =>
-        call.id !== reading.usageId && call.endMs > spanStart && call.startMs < reading.endMs,
-    );
+    const beside = besideOf(spanStart, reading.endMs).filter((call) => call.id !== reading.usageId);
     if (beside.length === 0) {
       used += rise;
       measured += 1;
@@ -175,29 +173,81 @@ function kindUse(
   };
 }
 
-// The latest reading on the account at or before the call began, from any call but itself.
-function pointBefore(
-  kind: LimitWindow["kind"],
-  call: CallReading,
-  readings: readonly CallReading[],
-): Point | undefined {
+interface CallPoint extends Point {
+  readonly usageId: string | null;
+}
+
+// Every reading's points of one window, earliest first; those of one moment keep their order.
+function pointsOf(kind: LimitWindow["kind"], readings: readonly CallReading[]): CallPoint[] {
+  return readings
+    .flatMap(({ usageId, startMs, endMs, before, after }): CallPoint[] => {
+      const from = windowOf(before, kind);
+      const to = windowOf(after, kind);
+      return [
+        ...(from === undefined ? [] : [{ usageId, atMs: startMs, window: from }]),
+        ...(to === undefined ? [] : [{ usageId, atMs: endMs, window: to }]),
+      ];
+    })
+    .toSorted((left, right) => left.atMs - right.atMs);
+}
+
+// The latest reading on the account at or before the call began, from any call but itself; of
+// several at that moment, the first.
+function pointBefore(call: CallReading, points: readonly CallPoint[]): Point | undefined {
   let found: Point | undefined;
-  for (const reading of readings) {
-    if (reading.usageId !== null && reading.usageId === call.usageId) continue;
-    const candidates: Point[] = [];
-    const before = windowOf(reading.before, kind);
-    const after = windowOf(reading.after, kind);
-    if (before !== undefined) candidates.push({ atMs: reading.startMs, window: before });
-    if (after !== undefined) candidates.push({ atMs: reading.endMs, window: after });
-    for (const point of candidates)
-      if (
-        point.atMs <= call.startMs &&
-        point.atMs >= call.startMs - beforeGapMs &&
-        (found === undefined || point.atMs > found.atMs)
-      )
-        found = point;
+  for (let at = firstAtLeast(points, call.startMs + 1, (one) => one.atMs) - 1; at >= 0; at -= 1) {
+    const point = points[at];
+    if (point === undefined || point.atMs < call.startMs - beforeGapMs) break;
+    if (found !== undefined && point.atMs < found.atMs) break;
+    if (point.usageId === null || point.usageId !== call.usageId) found = point;
   }
   return found;
+}
+
+// The calls running at any moment of a stretch. Sorted once: asked of every call of a project,
+// a look through all of them each time is most of the answer's work.
+function overlapping(
+  calls: readonly AccountCall[],
+): (fromMs: number, toMs: number) => readonly AccountCall[] {
+  const sorted = calls.toSorted((left, right) => left.startMs - right.startMs);
+  // The latest end among the calls up to each, so a look back stops once none can reach.
+  let latest = Number.NEGATIVE_INFINITY;
+  const endsBy = sorted.map((call) => {
+    latest = Math.max(latest, call.endMs);
+    return latest;
+  });
+  return (fromMs, toMs) => {
+    const found: AccountCall[] = [];
+    for (let at = firstAtLeast(sorted, toMs, (call) => call.startMs) - 1; at >= 0; at -= 1) {
+      const call = sorted[at];
+      if (call === undefined || (endsBy[at] ?? fromMs) <= fromMs) break;
+      if (call.endMs > fromMs) found.push(call);
+    }
+    return found;
+  };
+}
+
+// Where the first of a sorted list at or past `bound` is; the list's length when none is.
+export function firstAtLeast(sorted: readonly number[], bound: number): number;
+export function firstAtLeast<T>(
+  sorted: readonly T[],
+  bound: number,
+  of: (one: T) => number,
+): number;
+export function firstAtLeast<T>(
+  sorted: readonly T[],
+  bound: number,
+  of: (one: T) => number = Number,
+): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    const one = sorted[middle];
+    if (one !== undefined && of(one) < bound) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }
 
 // Within one call the window reset when the reading dropped or the stated reset passed.

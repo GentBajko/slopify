@@ -30,6 +30,8 @@ export const excludedRoutes: Readonly<Record<string, string>> = {
   "POST /api/assistant/sessions/:id/stop": assistantChat,
   "POST /api/assistant/asks/:id": assistantChat,
   "PUT /api/assistant/cli": assistantChat,
+  "GET /api/projects/:id/revisions/:revisionId/earlier-picture/:recordId":
+    "Compare with previous on the project page; get_revision answers every version's files",
   "GET /api/health": "the MCP connection itself shows Slopify is running",
   "GET /api/home/autopilot/weekly":
     "Settings → Notifications reads it alone; get_autopilot answers weeklyNotify",

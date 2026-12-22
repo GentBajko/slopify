@@ -521,10 +521,11 @@ function ShellContent() {
 
   useEffect(() => {
     // Step events from every running project come here now, so a burst of them is one
-    // reload of the lists a second at most.
+    // reload of the lists every few seconds at most: a run sends them all day, and the list
+    // is every project.
     const refreshProjects = coalesce(() => {
       void queryClient.invalidateQueries({ queryKey: keys.projects });
-    }, 1000);
+    }, 5000);
     const unsubscribe = subscribeGlobal(openEvents, eventsUrl(api, "global"), {
       tally: setRunning,
       projectState: runs.observe,

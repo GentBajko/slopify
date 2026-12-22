@@ -10,6 +10,7 @@ import type { AppDeps } from "./app.js";
 import { fileResponse } from "./byte-range.js";
 import { replyForFolder } from "./folder-location.js";
 import { idString } from "./ids.js";
+import { previewAnswer } from "./preview.js";
 import { onInvalid, problem } from "./problem.js";
 import { fromSlopifyPage } from "./same-page.js";
 import { waveformAnswer } from "./waveform.js";
@@ -34,6 +35,7 @@ function zipSetOf(file: "images.zip" | "thumbnails.zip" | "shorts.zip"): ZipSet 
 
 export function revisionFileRoutes(deps: AppDeps) {
   const waveform = waveformAnswer(deps.decodePeaks);
+  const preview = previewAnswer(deps.previews, true);
   return (
     new Hono()
       // Images' Download all, and the thumbnails or shorts as one zip. `?only=` names the records
@@ -72,6 +74,8 @@ export function revisionFileRoutes(deps: AppDeps) {
           // `?waveform=N`: the audio player's bars instead of the file.
           const bars = await waveform(c, value);
           if (bars !== undefined) return bars;
+          const small = await preview(c, projectId, value);
+          if (small !== undefined) return small;
           // `?inline=1` lets the project page open a PDF in a browser tab instead of saving
           // it. Only PDFs: anything else the browser might render stays a download.
           const inline = c.req.query("inline") === "1" && value.contentType === "application/pdf";

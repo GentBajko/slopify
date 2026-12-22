@@ -9,7 +9,7 @@ import { projectChannels, templateChannelId } from "../channels/repo.js";
 import type { UsageSlot } from "../model-upkeep/model.js";
 import { choiceSites, retiredModelUsage, slotLabels } from "../model-upkeep/usage.js";
 import { weekSummary } from "../run-cost/week.js";
-import { calendarRange } from "../schedules/agenda.js";
+import { projectsIn, runsIn } from "../schedules/agenda.js";
 import type { ScheduleDeps } from "../schedules/model.js";
 import { scheduleRows } from "../schedules/repo.js";
 import type { ScheduleSummary } from "../schedules/schema.js";
@@ -178,24 +178,18 @@ export function autopilotView(
   const schedules = scheduleRows(deps.db).filter(
     (one) => live(one) && makesVideos(one) && inChannel(one.templateId),
   );
-  const ahead = calendarRange(deps, now, until);
-  // Finished videos not uploaded: the calendar's longest look back.
-  const behind = calendarRange(deps, new Date(now.valueOf() - 91 * dayMs), now);
   const channels = projectChannels(deps.db);
-  const ready = behind.ok
-    ? behind.value.projects.filter(
-        (one) =>
-          one.readyToUpload === true &&
-          one.setAside !== true &&
-          (channelId === undefined || (channels.get(one.id) ?? defaultChannelId) === channelId),
-      ).length
-    : 0;
+  // Finished videos not uploaded: the calendar's longest look back.
+  const ready = projectsIn(deps, new Date(now.valueOf() - 91 * dayMs), now).filter(
+    (one) =>
+      one.readyToUpload === true &&
+      one.setAside !== true &&
+      (channelId === undefined || (channels.get(one.id) ?? defaultChannelId) === channelId),
+  ).length;
   // A run its template has no version for is skipped: it fills no slot.
-  const runs = ahead.ok
-    ? ahead.value.runs.filter(
-        (run) => makesVideos(run) && inChannel(run.templateId) && run.notReady !== true,
-      )
-    : [];
+  const runs = runsIn(deps, now, until).filter(
+    (run) => makesVideos(run) && inChannel(run.templateId) && run.notReady !== true,
+  );
   const forecast = bufferForecast({
     now,
     until,

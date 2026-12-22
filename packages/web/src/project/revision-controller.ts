@@ -10,6 +10,7 @@ import { describeEdit, reapplyEdit } from "./draft-merge.js";
 import { type ButtonConsent, startsWithoutReview } from "./rebuild-consent.js";
 import type { RebuildConsent } from "./rebuild-review.js";
 import {
+  pageViewOf,
   prepareRevision,
   previewProjectRebuild,
   type RevisionRefusal,
@@ -57,7 +58,7 @@ export function useRevisionController(
         throw new Error(
           "This project has no saved settings to show yet. Reload the page and try again.",
         );
-      const result = await viewOf(api, projectId, currentRevisionId);
+      const result = await pageViewOf(api, projectId, currentRevisionId);
       if (!result.ok) throw new Error(result.message);
       return result.value.view;
     },

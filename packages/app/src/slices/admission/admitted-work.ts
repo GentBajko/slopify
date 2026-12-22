@@ -13,10 +13,18 @@ export function admittedUnfinished(w: string): string {
       WHERE r.work_id=${w}.id)`;
 }
 
+// True of every step: it names each value `dispatch_state` can hold, so that a look for one
+// project's steps in a given state goes straight to them through the index on (project_id,
+// dispatch_state, state) instead of reading every step the project's versions ever had. A
+// finished project has hundreds, and the project list asks this of every project at once.
+export function anyDispatch(w: string): string {
+  return `${w}.dispatch_state IN ('held','allowed','draining')`;
+}
+
 // Work `w` admitted and waiting to run (`admittedUnfinished`), as Retry, Resume or Continue
 // leave a canceled run's step.
 export function pendingAdmitted(w: string): string {
-  return `${w}.state='pending' AND ${admittedUnfinished(w)}`;
+  return `${w}.state='pending' AND ${anyDispatch(w)} AND ${admittedUnfinished(w)}`;
 }
 
 // Whether stage `s` has work admitted (`admittedUnfinished`) in the stage's own state: the
@@ -25,7 +33,7 @@ export function pendingAdmitted(w: string): string {
 export function admittedInItsState(s: string): string {
   return `(${s}.state NOT IN ('done','provided','skipped')
     AND EXISTS (SELECT 1 FROM revision_work w WHERE w.project_id=${s}.project_id AND w.stage_id=${s}.id
-      AND w.state=${s}.state AND ${admittedUnfinished("w")}))`;
+      AND w.state=${s}.state AND ${anyDispatch("w")} AND ${admittedUnfinished("w")}))`;
 }
 
 // The same fact for a project's work, as `${kind}:${state}` of each step admitted, for a caller

@@ -30,9 +30,13 @@ export function useAwaySummary(): void {
     let stopped = false;
     const projects = async (): Promise<readonly ProjectListing[]> =>
       (await client.fetchQuery({ ...projectsQuery(api), staleTime: 0 })).projects;
+    // What the page already holds: the runs' events keep it current, so the snapshot asks the
+    // server for the whole list only before there is one.
+    const held = async (): Promise<readonly ProjectListing[]> =>
+      (await client.ensureQueryData(projectsQuery(api))).projects;
     const snapshot = async (): Promise<void> => {
       try {
-        const now = await projects();
+        const now = await held();
         if (!stopped) writeSnapshot(snapshotOf(Date.now(), now, readSnapshot()));
       } catch {
         // The next refresh tries again.

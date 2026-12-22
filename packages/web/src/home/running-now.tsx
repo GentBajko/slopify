@@ -165,6 +165,7 @@ export function RunningProject({
             {shown.map((output, index) => (
               <li key={output.id}>
                 <MediaFrame
+                  small
                   src={fileUrl(api, project.id, assetOf(output))}
                   alt={`Image ${String(output.meta.index ?? "")}`}
                   onOpen={() => setOpen(index)}

@@ -506,9 +506,9 @@ describe("the stage bodies", () => {
     // One grid: the thumbnail leads, then the images at the same size.
     const tiles = [...group.querySelectorAll("figure img")];
     expect(tiles.map((tile) => tile.getAttribute("src"))).toEqual([
-      `${testOrigin}/files/p1/thumbnail`,
-      `${testOrigin}/files/p1/image-1`,
-      `${testOrigin}/files/p1/image-2`,
+      `${testOrigin}/files/p1/thumbnail?preview=1`,
+      `${testOrigin}/files/p1/image-1?preview=1`,
+      `${testOrigin}/files/p1/image-2?preview=1`,
     ]);
     // Every file current: Download all is a download, named with what the zip holds.
     expect(
@@ -519,6 +519,18 @@ describe("the stage bodies", () => {
     await userEvent.click(within(group).getByRole("button", { name: "Open image 2 full size" }));
     const lightbox = await screen.findByRole("dialog");
     expect(within(lightbox).getByText(/^3 of 3/)).not.toBeNull();
+  });
+
+  it("loads a section when it is first opened, and keeps it from then on", async () => {
+    const { container } = renderRouted(<ProjectRoute projectId="p1" />, deps());
+    await screen.findByRole("region", { name: "Video" });
+    expect(container.querySelectorAll("video")).toHaveLength(1);
+    expect(container.querySelectorAll("audio, figure img")).toHaveLength(0);
+    const player = container.querySelector(".sl-player video");
+    await selectProjectStage("Images");
+    expect(container.querySelectorAll("figure img").length).toBeGreaterThan(0);
+    // The player it left is the same one, at its place.
+    expect(container.querySelector(".sl-player video")).toBe(player);
   });
 
   it("plays the video in a real player and offers the mp4", async () => {

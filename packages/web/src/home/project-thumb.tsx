@@ -2,6 +2,7 @@ import { FilmIcon } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { fileUrl } from "@/api";
 import { useApp } from "@/app-context";
+import { previewUrl } from "@/lib/preview-url";
 import { cn } from "@/lib/utils";
 
 // A project's thumbnail in a fixed 16:9 frame, or a quiet well with the film mark while it has
@@ -23,7 +24,7 @@ export function ProjectThumb({
         </div>
       ) : (
         <img
-          src={fileUrl(api, projectId, "thumbnail")}
+          src={previewUrl(fileUrl(api, projectId, "thumbnail"))}
           alt=""
           loading="lazy"
           decoding="async"

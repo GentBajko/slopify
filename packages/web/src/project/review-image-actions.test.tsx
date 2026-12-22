@@ -37,7 +37,6 @@ function viewWith(id: string, parentId: string | null, image: Output): RevisionV
 }
 
 const now = output("image", "images", { id: "o-new", meta: { index: 1, prompt: "A red door" } });
-const before = output("image", "images", { id: "o-old", meta: { index: 1, prompt: "A door" } });
 
 function mount(requestEdit = vi.fn()) {
   renderApp(
@@ -55,7 +54,14 @@ function mount(requestEdit = vi.fn()) {
     </RevisionMedia>,
     testDeps({
       "GET /api/projects/p1/revisions/r2": jsonAnswer({ view: viewWith("r2", "r1", now) }),
-      "GET /api/projects/p1/revisions/r1": jsonAnswer({ view: viewWith("r1", null, before) }),
+      "GET /api/projects/p1/revisions/r2/earlier-picture/r2-o-new": jsonAnswer({
+        earlier: {
+          revisionId: "r1",
+          recordId: "r1-o-old",
+          prompt: "A door",
+          savedAt: "2026-09-20T10:00:00.000Z",
+        },
+      }),
     }),
   );
   return requestEdit;
@@ -72,7 +78,9 @@ it("shows an image beside the version it replaced, each with its prompt", async 
   const dialog = await screen.findByRole("dialog", { name: "Image 1: before and now" });
   expect(await within(dialog).findByText("Prompt: A door")).toBeDefined();
   expect(within(dialog).getByText("Prompt: A red door")).toBeDefined();
-  expect(within(dialog).getByAltText("Image 1, previous version")).toBeDefined();
+  expect(within(dialog).getByAltText("Image 1, previous version").getAttribute("src")).toMatch(
+    /\/files\/p1\/revisions\/r1\/r1-o-old$/,
+  );
 });
 
 it("offers no comparison where no earlier version is saved, and no More with nothing in it", async () => {
@@ -104,6 +112,26 @@ it("offers no comparison where no earlier version is saved, and no More with not
   expect(screen.queryByRole("menuitem", { name: "Compare with previous" })).toBeNull();
   // A card's More would hold only the comparison: with nothing to compare it is not there.
   expect(screen.queryByRole("button", { name: "More for card 1" })).toBeNull();
+});
+
+it("keeps More, its replacement greyed, and looks nothing up while the settings are opening", async () => {
+  const looked = vi.fn(jsonAnswer({ earlier: null }));
+  renderApp(
+    <RevisionMedia projectId="p1" revisionId="r2">
+      <EditRequestContext value={undefined}>
+        <TileMore output={now} name="image 1" aspect="landscape" replaceable disabled={false} />
+      </EditRequestContext>
+    </RevisionMedia>,
+    testDeps({
+      "GET /api/projects/p1/revisions/r2": jsonAnswer({ view: viewWith("r2", "r1", now) }),
+      "GET /api/projects/p1/revisions/r2/earlier-picture/r2-o-new": looked,
+    }),
+  );
+  const more = await screen.findByRole("button", { name: "More for image 1" });
+  expect(looked).not.toHaveBeenCalled();
+  await userEvent.click(more);
+  const replace = await screen.findByRole("menuitem", { name: "Replace with my file" });
+  expect(replace.getAttribute("aria-disabled")).toBe("true");
 });
 
 it("opens Edit project at the image to replace it with a file", async () => {

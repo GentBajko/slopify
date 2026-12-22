@@ -160,6 +160,7 @@ describe("migrate", () => {
       "local_work_times_project",
       "narration_retries_pending",
       "outputs_project",
+      "outputs_role",
       "plan_limit_readings_project",
       "play_draft_attachment_file",
       "play_draft_attachment_owner",
@@ -168,11 +169,14 @@ describe("migrate", () => {
       "project_folders_folder",
       "project_queue_state",
       "project_revisions_project",
+      "projects_listing",
       "prompts_name",
       "provider_usage_project",
       "review_checkpoint_work",
+      "review_verdicts_flagged",
       "review_verdicts_item",
       "review_verdicts_redo",
+      "revision_outputs_outdated",
       "revision_outputs_project_work",
       "revision_outputs_publication",
       "revision_outputs_revision",
@@ -184,8 +188,9 @@ describe("migrate", () => {
       "revision_pieces_revision",
       "revision_pieces_selected",
       "revision_work_admission",
+      "revision_work_admitted",
       "revision_work_dispatch",
-      "revision_work_reservations_work",
+      "revision_work_reservations_held",
       "revision_work_retry",
       "revision_work_revision_identity",
       "revision_work_stage",
@@ -277,6 +282,7 @@ describe("migrate", () => {
       { version: 78, applied_at: "2026-09-02T10:00:00.000Z" },
       { version: 79, applied_at: "2026-09-02T10:00:00.000Z" },
       { version: 80, applied_at: "2026-09-02T10:00:00.000Z" },
+      { version: 81, applied_at: "2026-09-02T10:00:00.000Z" },
     ]);
   });
 
@@ -286,7 +292,7 @@ describe("migrate", () => {
     migrate(db, clock);
     migrate(db, clock);
 
-    expect(db.prepare("SELECT count(*) AS n FROM schema_migrations").get()).toEqual({ n: 72 });
+    expect(db.prepare("SELECT count(*) AS n FROM schema_migrations").get()).toEqual({ n: 73 });
   });
 
   it("upgrades a database at 62 through every later migration, the template studio's included", () => {
@@ -298,7 +304,7 @@ describe("migrate", () => {
         .prepare("SELECT version FROM schema_migrations WHERE version > 62 ORDER BY version")
         .all()
         .map((row) => row.version),
-    ).toEqual([63, 64, 65, 66, 67, 68, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]);
+    ).toEqual([63, 64, 65, 66, 67, 68, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81]);
   });
 
   // Applied by the set of versions a database has, never by its newest: one that took the
@@ -336,10 +342,10 @@ describe("migrate", () => {
   it("refuses a database newer than the app knows", () => {
     const db = openDb(":memory:");
     migrate(db, clock);
-    db.prepare("INSERT INTO schema_migrations VALUES (?, ?)").run(81, clock.now().toISOString());
+    db.prepare("INSERT INTO schema_migrations VALUES (?, ?)").run(82, clock.now().toISOString());
 
     expect(() => migrate(db, clock)).toThrow(
-      "database schema 81 is newer than this app knows (80)",
+      "database schema 82 is newer than this app knows (81)",
     );
   });
 

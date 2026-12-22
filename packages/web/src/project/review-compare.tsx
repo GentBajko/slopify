@@ -1,51 +1,13 @@
-import type { RevisionOutputView, RevisionView } from "@app/slices/revisions/model.js";
 import type { Output } from "@app/slices/storage/model.js";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { type ReactElement, useState } from "react";
-import type { Api } from "@/api";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { Dialog } from "@/components/kit/dialog";
 import { type Aspect, MediaFrame } from "@/components/kit/media";
 import { startedAt } from "@/lib/utils";
-import { keys } from "@/queries";
-import { revisionFileUrl, viewOf } from "./revision-api.js";
+import { earlierPictureOf, revisionFileUrl } from "./revision-api.js";
 import { useCurrentRevisionView, useOutputMedia } from "./revision-media.js";
-
-// ceiling: saved versions walked back looking for an earlier picture; past that Versions is
-// the way to older ones.
-const depth = 25;
-
-interface Earlier {
-  readonly url: string;
-  readonly prompt: string | undefined;
-  readonly savedAt: string;
-}
-
-// The picture this slot held before the current one: the nearest earlier saved version whose
-// file for the same piece (`image:…`, `thumbnail:…`) differs. Undefined when there is none.
-async function earlierPicture(
-  api: Api,
-  load: (revisionId: string) => Promise<RevisionView>,
-  view: RevisionView,
-  current: RevisionOutputView,
-): Promise<Earlier | null> {
-  let parent = view.revision.parentId;
-  for (let step = 0; parent !== null && step < depth; step++) {
-    const older = await load(parent);
-    const row = older.outputs.find(
-      (one) => one.selected && one.available && one.workKey === current.workKey,
-    );
-    if (row !== undefined && row.output.id !== current.output.id)
-      return {
-        url: revisionFileUrl(api, older.revision.projectId, older.revision.id, row.recordId),
-        prompt: row.output.meta.prompt,
-        savedAt: older.revision.createdAt,
-      };
-    parent = older.revision.parentId;
-  }
-  return null;
-}
 
 // A picture beside the one it replaced, to judge a remake or a replacement: before on the
 // left, now on the right, each with the prompt that made it. `open` is what a tile's "Compare
@@ -65,7 +27,6 @@ export function useCompare(
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState(false);
   const { api } = useApp();
-  const client = useQueryClient();
   const view = useCurrentRevisionView();
   const media = useOutputMedia(output);
   const current =
@@ -74,27 +35,22 @@ export function useCompare(
       : view?.outputs.find((row) => row.output.id === output.id && row.selected);
   const possible = view !== undefined && view.revision.parentId !== null && current !== undefined;
   const earlier = useQuery({
-    queryKey: ["earlier-picture", view?.revision.id, current?.workKey],
+    queryKey: ["earlier-picture", view?.revision.id, current?.recordId],
     enabled: possible && (asked || eager),
     staleTime: Number.POSITIVE_INFINITY,
-    queryFn: () => {
+    queryFn: async () => {
       if (view === undefined || current === undefined) return null;
-      const projectId = view.revision.projectId;
-      return earlierPicture(
-        api,
-        (revisionId) =>
-          client.fetchQuery({
-            queryKey: keys.revision(projectId, revisionId),
-            staleTime: Number.POSITIVE_INFINITY,
-            queryFn: async () => {
-              const reply = await viewOf(api, projectId, revisionId);
-              if (!reply.ok) throw new Error(reply.message);
-              return reply.value.view;
-            },
-          }),
-        view,
-        current,
-      );
+      const { id, projectId } = view.revision;
+      const reply = await earlierPictureOf(api, projectId, id, current.recordId);
+      if (!reply.ok) throw new Error(reply.message);
+      const { earlier } = reply.value;
+      return earlier === null
+        ? null
+        : {
+            url: revisionFileUrl(api, projectId, earlier.revisionId, earlier.recordId),
+            prompt: earlier.prompt ?? undefined,
+            savedAt: earlier.savedAt,
+          };
     },
   });
   const look = () => setAsked(true);

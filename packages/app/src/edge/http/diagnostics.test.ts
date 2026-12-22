@@ -22,7 +22,7 @@ it("returns a downloadable diagnostics bundle without credentials", async () => 
     const body = await response.json();
     expect(body).toMatchObject({
       appVersion: "0.8.5",
-      schemaVersion: 80,
+      schemaVersion: 81,
       providers: expect.arrayContaining([
         expect.objectContaining({ id: "codex", readiness: { kind: "cli", installed: false } }),
       ]),

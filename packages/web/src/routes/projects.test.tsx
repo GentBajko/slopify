@@ -177,7 +177,9 @@ describe("the projects list", () => {
     const download = within(row).getByRole("link", { name: "Download video: Rope Tricks" });
     expect(download.getAttribute("href")).toMatch(/\/files\/p1\/video$/);
     expect(download.textContent).toBe("Download video");
-    expect(row.querySelector("img")?.getAttribute("src")).toMatch(/\/files\/p1\/thumbnail$/);
+    expect(row.querySelector("img")?.getAttribute("src")).toMatch(
+      /\/files\/p1\/thumbnail\?preview=1$/,
+    );
   });
 
   it("carries a progress bar on a running row at the share the server averaged, and none otherwise", async () => {

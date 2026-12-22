@@ -40,6 +40,17 @@ export function uploadedProjects(db: DatabaseSync): ReadonlyMap<string, string> 
   );
 }
 
+// Work `w` of `p`'s project not held: it runs, or may. Apart from the held (`heldForLater`), each
+// read from its own index: together, SQLite reads every step the project ever held.
+function mayRun(w: string, p: string): string {
+  return `${w}.project_id=${p}.project_id AND ${w}.state IN ('pending','running') AND ${w}.dispatch_state IN ('allowed','draining')`;
+}
+
+// Work `w` of `p`'s project held, but admitted for the current version.
+function heldForLater(w: string, p: string): string {
+  return `${w}.project_id=${p}.project_id AND ${w}.state IN ('pending','running') AND ${w}.dispatch_state='held' AND ${admittedUnfinished(w)}`;
+}
+
 // Uploaded projects with nothing left to run read done, not "Paused" or "Waiting": a step still
 // allowed to run, or a held one admitted for the current version (`admittedUnfinished`, as
 // `reviews/holds.ts` heldBesideReviews reads it), keeps one unsettled. What is left otherwise
@@ -51,9 +62,8 @@ export function uploadedAndSettled(db: DatabaseSync, projectId?: string): Readon
     db
       .prepare(
         `SELECT u.project_id FROM project_uploads u WHERE NOT EXISTS(
-           SELECT 1 FROM revision_work w WHERE w.project_id=u.project_id
-             AND w.state IN ('pending','running')
-             AND (w.dispatch_state!='held' OR ${admittedUnfinished("w")}))${one.sql}`,
+           SELECT 1 FROM revision_work w WHERE ${mayRun("w", "u")})
+           AND NOT EXISTS(SELECT 1 FROM revision_work w WHERE ${heldForLater("w", "u")})${one.sql}`,
       )
       .all(...one.params)
       .map((row) => String(row.project_id)),
@@ -82,9 +92,8 @@ export function editedAndSettled(db: DatabaseSync, projectId?: string): Readonly
              AND (s.state!='pending' OR NOT EXISTS(SELECT 1 FROM revision_outputs o
                WHERE o.project_id=h.project_id AND o.revision_id=h.revision_id AND o.selected=1
                  AND o.state='outdated' AND json_extract(o.descriptor,'$.stageKind')=s.kind)))
-           AND NOT EXISTS(SELECT 1 FROM revision_work w WHERE w.project_id=h.project_id
-             AND w.state IN ('pending','running')
-             AND (w.dispatch_state!='held' OR ${admittedUnfinished("w")}))
+           AND NOT EXISTS(SELECT 1 FROM revision_work w WHERE ${mayRun("w", "h")})
+           AND NOT EXISTS(SELECT 1 FROM revision_work w WHERE ${heldForLater("w", "h")})
            AND NOT EXISTS(SELECT 1 FROM project_recovery_requests r WHERE r.project_id=h.project_id
              AND r.intent_revision_id=h.revision_id)
            AND NOT EXISTS(SELECT 1 FROM project_controls c WHERE c.project_id=h.project_id AND c.paused=1)

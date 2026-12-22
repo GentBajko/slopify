@@ -6,7 +6,7 @@ import { createContext, type ReactElement, type ReactNode, useContext } from "re
 import { type Api, fileUrl } from "@/api";
 import { useApp } from "@/app-context";
 import { keys, quietOnReturn } from "@/queries";
-import { revisionFileUrl, viewOf } from "./revision-api.js";
+import { pageViewOf, revisionFileUrl } from "./revision-api.js";
 
 interface MediaView {
   readonly projectId: string;
@@ -37,7 +37,7 @@ export function RevisionMedia({
     queryFn: async () => {
       if (revisionId === null)
         throw new Error("This project has no saved version yet. Reload the page and try again.");
-      const result = await viewOf(api, projectId, revisionId);
+      const result = await pageViewOf(api, projectId, revisionId);
       if (!result.ok) throw new Error(result.message);
       const view = result.value.view;
       if (view.revision.id !== revisionId || view.revision.projectId !== projectId)

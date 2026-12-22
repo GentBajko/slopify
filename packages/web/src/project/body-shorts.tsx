@@ -451,6 +451,7 @@ function StripShort({
     // The picture beside its words, so the strip is one short row under the player.
     <li className="flex w-[280px] items-start gap-3">
       <MediaFrame
+        small
         className="w-[80px] shrink-0"
         alt={`Short ${String(number)}`}
         aspect="portrait"

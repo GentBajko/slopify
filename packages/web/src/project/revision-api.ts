@@ -148,6 +148,41 @@ export function viewOf(
     z.object({ view: revisionViewSchema }),
   );
 }
+// The same version without what the project page never shows of it (`revisions/view.ts`
+// pageView): what is kept under `keys.revision`. Versions asks for the whole one.
+export function pageViewOf(
+  api: Api,
+  projectId: string,
+  revisionId: string,
+): Promise<RevisionReply<{ readonly view: RevisionView }>> {
+  return request(
+    api,
+    projectId,
+    `/revisions/${encodeURIComponent(revisionId)}?for=page`,
+    z.object({ view: revisionViewSchema }),
+  );
+}
+const earlierPictureSchema = z.object({
+  revisionId: z.string(),
+  recordId: z.string(),
+  prompt: z.string().nullable(),
+  savedAt: z.string(),
+});
+export type EarlierPicture = z.infer<typeof earlierPictureSchema>;
+// The picture a record replaced, or null when there is none (`revisions/earlier-picture.ts`).
+export function earlierPictureOf(
+  api: Api,
+  projectId: string,
+  revisionId: string,
+  recordId: string,
+): Promise<RevisionReply<{ readonly earlier: EarlierPicture | null }>> {
+  return request(
+    api,
+    projectId,
+    `/revisions/${encodeURIComponent(revisionId)}/earlier-picture/${encodeURIComponent(recordId)}`,
+    z.object({ earlier: earlierPictureSchema.nullable() }),
+  );
+}
 const chunkKeys = z.array(z.string()).readonly();
 export type NarrationChunkOrder =
   | {

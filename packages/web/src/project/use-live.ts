@@ -30,10 +30,10 @@ export function useLiveProject(projectId: string, revisionId: string | null = nu
         void queryClient.invalidateQueries({ queryKey: reviewsKey(projectId) });
       },
       // The project alone carries the step's meter, what it is doing and which version is
-      // current; the cost moves with each piece a step pays for.
+      // current. The cost, a sum over the account's calls, comes with everything else a few
+      // seconds later: asked for as often as the meter, it kept the server at nothing else.
       meter: () => {
         void queryClient.invalidateQueries({ queryKey: keys.project(projectId), exact: true });
-        void queryClient.invalidateQueries({ queryKey: keys.runCost(projectId), exact: true });
       },
     });
     // A report's numbers are one piece of work's, and a step's row sums several, so its meter

@@ -7,7 +7,7 @@ import {
   satisfied,
   deps as stageDeps,
 } from "../../kernel/runner/graph.js";
-import { pendingAdmitted } from "../admission/admitted-work.js";
+import { anyDispatch, pendingAdmitted } from "../admission/admitted-work.js";
 import { liveProject, oneProject, stageStandingsByProject } from "../admission/repo.js";
 import type { CheckpointStage } from "../checkpoints/model.js";
 import { checkpointStageSchema } from "../checkpoints/schema.js";
@@ -166,7 +166,7 @@ const runRow = z.object({ project_id: z.string(), held: z.number(), stuck: z.num
 // Whether `h` is still: no step's call in flight, not paused and not waiting its turn in a
 // batch. A running stage needs no clause here: it makes the run's state running (`derive`).
 function still(h: string): string {
-  return `NOT EXISTS(SELECT 1 FROM revision_work w WHERE w.project_id=${h}.project_id AND w.state='running')
+  return `NOT EXISTS(SELECT 1 FROM revision_work w WHERE w.project_id=${h}.project_id AND w.state='running' AND ${anyDispatch("w")})
     AND NOT EXISTS(SELECT 1 FROM project_controls c WHERE c.project_id=${h}.project_id AND c.paused=1)
     AND NOT EXISTS(SELECT 1 FROM project_queue q WHERE q.project_id=${h}.project_id AND q.state='queued')`;
 }
@@ -183,7 +183,8 @@ function nothingAdmitted(h: string): string {
 // Each project out of the Trash with a step held beside the reviews (`held`), and whether its
 // run is stuck: it has unfinished stages, is still, and nothing will move it on but Continue
 // the run, because nothing admitted can start or because a step is held (a step still allowed
-// may wait on it). Each reading is made once per project (MATERIALIZED), not once per use.
+// may wait on it). Each reading is made once per project (MATERIALIZED), not once per use, and
+// only of a project with a stage left: a finished one, most of every library, is neither.
 function heldRuns(
   db: DatabaseSync,
   projectId: string | undefined,
@@ -193,10 +194,10 @@ function heldRuns(
     .prepare(
       `WITH runs AS MATERIALIZED (
          SELECT h.project_id, ${heldBesideReviews("h")} AS held,
-           EXISTS(SELECT 1 FROM stages s WHERE s.project_id=h.project_id AND s.state NOT IN ('done','provided','skipped'))
-             AND ${still("h")} AS idle,
+           ${still("h")} AS idle,
            ${nothingAdmitted("h")} AS unadmitted
-         FROM project_heads h WHERE ${liveProject("h", "project_id")}${one.sql})
+         FROM project_heads h WHERE ${liveProject("h", "project_id")}${one.sql}
+           AND EXISTS(SELECT 1 FROM stages s WHERE s.project_id=h.project_id AND s.state NOT IN ('done','provided','skipped')))
        SELECT project_id, held, idle AND (held OR unadmitted) AS stuck FROM runs
        WHERE held OR (idle AND unadmitted)`,
     )

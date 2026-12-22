@@ -13,9 +13,38 @@ import {
   getRevisionView,
   isDonePiece,
   isReadyOutput,
+  pageView,
   readyOutput,
   resolvedArticleMarkdown,
 } from "./view.js";
+
+it("keeps in the page's view only the parts' words the page shows", async () => {
+  const h = revisionFixture();
+  try {
+    const baseline = await ensureBaseline(h.deps, h.projectId);
+    if (!baseline.ok) throw new Error("Expected adopted baseline.");
+    const row = (key: string, stageKind: "audio" | "images" | "video"): RevisionPieceView => ({
+      key,
+      stageKind,
+      assetId: null,
+      fingerprint: "f",
+      recordId: key,
+      publicationId: null,
+      selected: true,
+      available: true,
+      piece: { id: key, stageId: "s", kind: "chunk", idx: 0, state: "done", payload: "words" },
+    });
+    const view = {
+      ...baseline.view,
+      pieces: [row("audio:body:1", "audio"), row("shorts:pick", "video"), row("image:1", "images")],
+    };
+    const page = pageView(view);
+    expect(page.pieces.map((one) => one.piece.payload)).toEqual(["words", "words", null]);
+    expect({ ...page, pieces: [] }).toEqual({ ...view, pieces: [] });
+  } finally {
+    h.close();
+  }
+});
 
 it("resolves a provided article without mutating its immutable snapshot", async () => {
   const h = revisionFixture();

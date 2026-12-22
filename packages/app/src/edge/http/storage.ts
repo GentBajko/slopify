@@ -9,11 +9,7 @@ import {
   streamBackup,
 } from "../../slices/storage/backup-export.js";
 import { BackupImportRefused, importBackup } from "../../slices/storage/backup-import.js";
-import {
-  importPortable,
-  portableMaxArchiveBytes,
-  storageUsage,
-} from "../../slices/storage/portable.js";
+import { importPortable, portableMaxArchiveBytes } from "../../slices/storage/portable.js";
 import { reconcileStorage } from "../../slices/storage/reconcile.js";
 import {
   cleanUpAll,
@@ -22,6 +18,7 @@ import {
   keepOutputsOnly,
   projectStorage,
 } from "../../slices/storage/trim.js";
+import { createStorageScan } from "../../slices/storage/usage-worker.js";
 import { sampleOwner } from "../../slices/template-studio/repo.js";
 import type { AppDeps } from "./app.js";
 import { idParam } from "./ids.js";
@@ -31,6 +28,11 @@ const exportFailed =
   "Slopify could not create the backup. Check there is free disk space and try again; if it keeps failing, use Download diagnostics in Settings and report it.";
 
 export function storageRoutes(deps: AppDeps) {
+  const scan = createStorageScan({
+    db: deps.db,
+    paths: deps.paths,
+    hasInflight: deps.runner.hasInflight,
+  });
   const backup = (): BackupDeps => ({
     db: deps.db,
     paths: deps.paths,
@@ -60,11 +62,7 @@ export function storageRoutes(deps: AppDeps) {
   };
   return (
     new Hono()
-      .get("/", (c) =>
-        c.json(
-          storageUsage({ db: deps.db, paths: deps.paths, hasInflight: deps.runner.hasInflight }),
-        ),
-      )
+      .get("/", async (c) => c.json(await scan()))
       // One project's split between outputs and working files, and what Keep outputs only
       // would free now: the project page offers it once the project has finished.
       .get("/projects/:id", zValidator("param", idParam, onInvalid), (c) => {

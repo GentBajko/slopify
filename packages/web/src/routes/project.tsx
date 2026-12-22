@@ -69,6 +69,7 @@ import { CostLine, ProjectStatusList, StageAnnouncements } from "@/project/run-a
 import { RunClock, RunCostPanel } from "@/project/run-cost";
 import { SaveProjectTemplate } from "@/project/save-template";
 import { type YoutubeCopy, YoutubeCopyContext } from "@/project/section-copy";
+import { OpenedSection } from "@/project/section-opened";
 import { makesYoutubeVideo } from "@/project/sections";
 import { type SettingsTab, SettingsView } from "@/project/settings-view";
 import { SectionEmpty, StageSection } from "@/project/stage-section";
@@ -787,6 +788,7 @@ function ProjectWorkspace({
                     </StageSection>
                     <StageSection
                       id="images"
+                      keep
                       title="Images"
                       head={false}
                       stages={[images, thumbnail].filter(isStage)}
@@ -819,6 +821,7 @@ function ProjectWorkspace({
                     {videoStage === undefined || !youtubeShown ? null : (
                       <StageSection
                         id="youtube"
+                        keep
                         title="YouTube"
                         stages={[]}
                         active={selected === "youtube"}
@@ -973,7 +976,7 @@ function View({
   return (
     <section hidden={selected !== id} aria-label={title} className="flex min-w-0 flex-col gap-3">
       <h2 className="sl-section-head__title m-0">{title}</h2>
-      {children}
+      <OpenedSection active={selected === id}>{children}</OpenedSection>
     </section>
   );
 }

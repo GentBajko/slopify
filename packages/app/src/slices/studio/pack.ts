@@ -57,6 +57,16 @@ const clipsSchema = z.object({
   ),
 });
 
+// Whether the project has a long video on record: without one its pack has none to upload, so a
+// look over every project asks this before building a pack (which also checks the file is there).
+export function videoMade(db: PackDeps["db"], projectId: string): boolean {
+  return (
+    db
+      .prepare("SELECT 1 FROM outputs WHERE project_id=? AND role='video' LIMIT 1")
+      .get(projectId) !== undefined
+  );
+}
+
 // Builds the pack from the project's current outputs: the video, the YouTube description and
 // tags, the thumbnails and each short. Nothing is generated here; a part that isn't made yet
 // is left empty and named in `missing` with what to do about it.

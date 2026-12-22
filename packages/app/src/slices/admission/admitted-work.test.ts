@@ -36,7 +36,7 @@ it("finds a step's reservations by their index in every statement that asks", ()
       .map((row) => String(row.detail))
       .join("\n");
     expect(plan).not.toMatch(/SCAN r\b/);
-    expect(plan).toMatch(/SEARCH r USING (COVERING )?INDEX revision_work_reservations_work/);
+    expect(plan).toMatch(/SEARCH r USING (COVERING )?INDEX revision_work_reservations_held/);
   }
 });
 

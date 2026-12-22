@@ -8,6 +8,7 @@ import { stagesOf } from "../admission/repo.js";
 import { dropReshaped } from "../social/reshape.js";
 import { projectDir, renderCacheDir } from "./layout.js";
 import type { ProjectPlaces } from "./places.js";
+import { dropPreviews } from "./previews.js";
 
 // Removing a project for good is refused while it is `running`; otherwise it removes the
 // database rows and the folder. Delete on 07 Projects only moves a project to the trash
@@ -60,6 +61,7 @@ export function deleteProject(deps: DeleteDeps, projectId: string): DeleteResult
     rmSync(renderCacheDir(deps.paths, projectId), { recursive: true, force: true });
     // The pictures cut for its posts (`slices/social/reshape.ts`).
     dropReshaped(deps.paths, projectId);
+    dropPreviews(deps.paths, projectId);
   } catch (error) {
     deps.log.write("warn", "project.delete", {
       projectId,

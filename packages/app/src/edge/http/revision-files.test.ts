@@ -1,5 +1,5 @@
-import { unlinkSync } from "node:fs";
-import { dirname } from "node:path";
+import { unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { unzipSync } from "fflate";
 import { expect, it, vi } from "vitest";
 import { retainedOutput, retainedPiece } from "../../slices/revisions/downloads.fake.js";
@@ -10,12 +10,13 @@ import { outputPath } from "../../slices/storage/layout.js";
 import { createHub } from "../events/hub.js";
 import { type AppDeps, createApp } from "./app.js";
 
-async function fixture(folderLocation?: AppDeps["folderLocation"]) {
+async function fixture(folderLocation?: AppDeps["folderLocation"], previews?: AppDeps["previews"]) {
   const h = await mutationFixture();
   const openFolder = vi.fn(async (_path: string): Promise<void> => undefined);
   const app = createApp({
     ...h.deps,
     ...(folderLocation === undefined ? {} : { folderLocation }),
+    previews,
     hub: createHub(h.deps),
     version: "test",
     webDist: "/unused",
@@ -89,6 +90,44 @@ it("opens a PDF in the browser on request and keeps every other file a download"
     expect(await opened.text()).toBe("%PDF-1.3");
     const audio = await h.app.request(`${h.file(wav.recordId)}?inline=1`);
     expect(audio.headers.get("content-disposition")).toMatch(/^attachment; /);
+  } finally {
+    h.close();
+  }
+});
+
+it("answers a grid with a picture's small copy, and with the picture where there is none", async () => {
+  const small = vi.fn(async (): Promise<{ path: string; bytes: number } | undefined> => undefined);
+  const h = await fixture(undefined, { of: small });
+  try {
+    const { revision } = h.base;
+    const image = retainedOutput(
+      h.deps,
+      revision,
+      "image",
+      "image.png",
+      "image bytes",
+      "image:one",
+    );
+    const wav = retainedOutput(h.deps, revision, "audio_export", "audio.wav", "bytes");
+    const grid = `${h.file(image.recordId)}?preview=1`;
+    expect(await (await h.app.request(grid)).text()).toBe("image bytes");
+    const copy = join(
+      dirname(outputPath(h.deps.paths, h.projectId, image.row.output.path)),
+      "k.webp",
+    );
+    writeFileSync(copy, "small");
+    small.mockResolvedValue({ path: copy, bytes: 5 });
+    const shown = await h.app.request(grid);
+    expect(shown.headers.get("content-type")).toBe("image/webp");
+    expect(shown.headers.get("cache-control")).toBe("private, max-age=3600");
+    expect(await shown.text()).toBe("small");
+    const again = await h.app.request(grid, {
+      headers: { "if-none-match": shown.headers.get("etag") ?? "" },
+    });
+    expect(again.status).toBe(304);
+    // The picture itself, and a file that is none, are answered as they are.
+    expect(await (await h.app.request(h.file(image.recordId))).text()).toBe("image bytes");
+    expect(await (await h.app.request(`${h.file(wav.recordId)}?preview=1`)).text()).toBe("bytes");
   } finally {
     h.close();
   }

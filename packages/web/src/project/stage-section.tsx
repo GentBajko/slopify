@@ -19,6 +19,7 @@ import { NextActionBeside, type NextActionState } from "./next-action-view.js";
 import { LeadDownloadContext, TitleDownloadContext, useReadOnlySample } from "./read-only.js";
 import { RevisionControlContext } from "./revision-action-context.js";
 import { useCurrentRevisionView } from "./revision-media.js";
+import { OpenedSection } from "./section-opened.js";
 import { rerunPrice, useRunCost } from "./stage-price.js";
 import { stageFraction, stageName, summaryOf } from "./summary.js";
 import type { ProjectActions } from "./use-actions.js";
@@ -100,6 +101,7 @@ export function StageSection({
   head = true,
   extra,
   resumable = false,
+  keep = false,
   children,
 }: {
   readonly id: SectionId;
@@ -119,6 +121,8 @@ export function StageSection({
   // More section-head actions, before the overflow.
   readonly extra?: ReactNode;
   readonly resumable?: boolean;
+  // Mounted before it is opened (`section-opened.tsx`).
+  readonly keep?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   const own = stages[0];
@@ -211,7 +215,9 @@ export function StageSection({
               : undefined
           }
         >
-          {children}
+          <OpenedSection active={active} keep={keep}>
+            {children}
+          </OpenedSection>
         </TitleDownloadContext>
       </LeadDownloadContext>
     </section>

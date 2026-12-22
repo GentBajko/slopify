@@ -97,10 +97,14 @@ export function listingFacts(db: DatabaseSync): ReadonlyMap<string, ListingFacts
       one.finishedAt = parsed.finished_at;
     if (parsed.state === "failed") one.failed.push(parsed.kind);
   }
+  // From each project's current version to its own outputs: SQLite left to choose starts from
+  // every output of every version ever saved, most of a second on a long-running install.
   const outdated = new Set(
     db
       .prepare(
-        "SELECT DISTINCT revision_outputs.project_id FROM revision_outputs JOIN project_heads ON project_heads.project_id = revision_outputs.project_id AND project_heads.revision_id = revision_outputs.revision_id WHERE revision_outputs.selected = 1 AND revision_outputs.state = 'outdated'",
+        `SELECT h.project_id FROM project_heads h WHERE EXISTS (
+           SELECT 1 FROM revision_outputs o
+           WHERE o.revision_id = h.revision_id AND o.selected = 1 AND o.state = 'outdated')`,
       )
       .all()
       .map((row) => outdatedRow.parse(row).project_id),

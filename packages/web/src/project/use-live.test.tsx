@@ -78,7 +78,7 @@ async function watching(): Promise<{
   };
 }
 
-it("answers a step's progress report with the project and its cost, not its saved version", async () => {
+it("answers a step's progress report with the project alone, not its cost or its saved version", async () => {
   const { asked, emit } = await watching();
   emit({
     type: "stage.progress",
@@ -89,8 +89,8 @@ it("answers a step's progress report with the project and its cost, not its save
     current: 3,
     total: 10,
   });
-  await waitFor(() => expect(asked).toMatchObject({ project: 2, cost: 2 }));
-  expect(asked.version).toBe(1);
+  await waitFor(() => expect(asked.project).toBe(2));
+  expect(asked).toMatchObject({ version: 1, cost: 1 });
 });
 
 it("asks for everything when a step of the run starts or ends", async () => {

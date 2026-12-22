@@ -202,6 +202,7 @@ function LiveImage({
   return (
     <li className="min-w-0">
       <MediaFrame
+        small
         src={media.url}
         alt={output.meta.prompt ?? `Image${number}`}
         aspect={aspect}

@@ -30,6 +30,7 @@ import type { Review } from "./review-api.js";
 import { TileMore } from "./review-image-actions.js";
 import { ReviewActions, ReviewChip, reviewFor, useReviews } from "./review-verdict.js";
 import { useOutputMedia, useOutputMediaList } from "./revision-media.js";
+import { useSectionOpened } from "./section-opened.js";
 import { SetDownload } from "./set-download.js";
 import { imageCallsLine, imagePrice, useRunCost } from "./stage-price.js";
 import { useRerunnable } from "./stage-section.js";
@@ -73,6 +74,7 @@ export function ImagesBody({ stage, companion, project, outputs, actions, busy }
   const shown = [...thumbnails, ...all, ...cards];
   const regenerate = useRegenerateByNumber(project, all, cards, actions, busy);
   const files = useOutputMediaList(shown);
+  const sectionOpened = useSectionOpened();
   const [open, setOpen] = useState<number | null>(null);
   // The pictures the lightbox pages through, and the output behind each, for its actions.
   const openable = shown.filter((image) => files.has(image.id));
@@ -166,6 +168,9 @@ export function ImagesBody({ stage, companion, project, outputs, actions, busy }
       onOpen={opener(image)}
     />
   );
+  // Mounted from the start for the "Make image 3 again" command; the pictures wait to be seen.
+  // In the same place as below, so a question it asks stays open as the section opens.
+  if (!sectionOpened) return <div className="flex min-w-0 flex-col gap-3">{regenerate}</div>;
   const lead = slots.length === 0 ? null : thumbnailTiles;
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -518,6 +523,7 @@ function ReferencePanel({
         ) : null}
       </SectionHead>
       <MediaFrame
+        small
         className="w-full max-w-[360px]"
         alt={image?.meta.prompt ?? "Establishing image"}
         aspect={frameAspect(format)}
@@ -686,6 +692,7 @@ function ImageTile({
   return (
     <>
       <MediaFrame
+        small
         alt={card ? `On-screen card${number}` : (image.meta.prompt ?? `Slideshow ${name}`)}
         kind={isClip(image) ? "video" : "image"}
         aspect={frameAspect(format)}

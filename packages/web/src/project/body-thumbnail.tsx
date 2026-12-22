@@ -104,6 +104,7 @@ export function ThumbnailTile({
   return (
     <>
       <MediaFrame
+        small
         alt={
           count === 1
             ? `Thumbnail for ${project.title}`

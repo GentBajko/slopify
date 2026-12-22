@@ -49,20 +49,29 @@ export function calendarRange(
     to.valueOf() - from.valueOf() > calendarMaxDays * dayMs
   )
     return { ok: false, reason: "invalid-input" };
-  const now = deps.clock.now();
-  const runs = scheduleRows(deps.db)
-    .flatMap((schedule) => upcomingRuns(deps, schedule, now, from, to))
-    .sort((a, b) => a.at.localeCompare(b.at) || a.scheduleName.localeCompare(b.scheduleName));
   return {
     ok: true,
     value: {
       from: from.toISOString(),
       to: to.toISOString(),
-      runs,
+      runs: runsIn(deps, from, to),
       projects: projectsIn(deps, from, to),
       queued: queued(deps),
     },
   };
+}
+
+// Every run a live schedule will make between `from` and `to`. Home's forecast reads these and
+// `projectsIn` one without the other: each looks through the whole library.
+export function runsIn(
+  deps: Pick<ScheduleDeps, "db" | "clock" | "template" | "notReady">,
+  from: Date,
+  to: Date,
+): CalendarRun[] {
+  const now = deps.clock.now();
+  return scheduleRows(deps.db)
+    .flatMap((schedule) => upcomingRuns(deps, schedule, now, from, to))
+    .sort((a, b) => a.at.localeCompare(b.at) || a.scheduleName.localeCompare(b.scheduleName));
 }
 
 // Run k from now uses the k-th queued topic. A schedule that does not find its own topics
@@ -208,7 +217,11 @@ function needsOf(
 
 // Running (or waiting) projects made before `to`, and finished ones whose last stage ended in
 // the range, with what each needs from the person and whether its video is ready to upload.
-function projectsIn(deps: Pick<ScheduleDeps, "db">, from: Date, to: Date): Calendar["projects"] {
+export function projectsIn(
+  deps: Pick<ScheduleDeps, "db">,
+  from: Date,
+  to: Date,
+): Calendar["projects"] {
   const standings = stageStandingsByProject(deps.db);
   const settled = settledProjects(deps.db);
   const holds = projectHolds(deps.db, { standings, settled });

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type KeyboardEvent, type ReactElement, type ReactNode, useState } from "react";
+import { previewUrl } from "@/lib/preview-url";
 import { cn } from "@/lib/utils";
 import { Button, IconButton } from "./button.js";
 import { Player } from "./player.js";
@@ -33,6 +34,7 @@ export function MediaFrame({
   src,
   alt,
   kind = "image",
+  small = false,
   poster,
   aspect = "landscape",
   title,
@@ -49,6 +51,9 @@ export function MediaFrame({
   readonly src?: string;
   readonly alt: string;
   readonly kind?: "image" | "video";
+  // One of many in a grid: the picture's small copy is shown (`lib/preview-url.ts`), for a
+  // `src` that is a project's own file.
+  readonly small?: boolean;
   readonly poster?: string;
   readonly aspect?: Aspect;
   // The caption line: a bold title on the left, a meta value on the right.
@@ -78,7 +83,7 @@ export function MediaFrame({
           kind === "video" ? (
             <video src={src} poster={poster} muted preload="metadata" aria-label={alt} />
           ) : (
-            <img src={src} alt={alt} loading="lazy" decoding="async" />
+            <img src={small ? previewUrl(src) : src} alt={alt} loading="lazy" decoding="async" />
           )
         ) : null}
         {showing ? null : (

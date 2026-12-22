@@ -1,8 +1,7 @@
-import { listProjects } from "../admission/repo.js";
+import { listProjectHeads } from "../admission/heads.js";
 import { uploadedProjects } from "../uploads/repo.js";
-import { type PackDeps, uploadPack } from "./pack.js";
+import { type PackDeps, uploadPack, videoMade } from "./pack.js";
 import { readPlan } from "./plan.js";
-import { seriesOf } from "./plan-model.js";
 import {
   allReleases,
   lineShortTimes,
@@ -83,7 +82,7 @@ export function releaseCalendar(
     const at = Date.parse(iso);
     return at >= from.getTime() && at < until.getTime();
   };
-  const projects = new Map(listProjects(deps.db).map((project) => [project.id, project]));
+  const projects = new Map(listProjectHeads(deps.db).map((project) => [project.id, project]));
   const uploaded = uploadedProjects(deps.db);
   const longs = allReleases(deps.db).filter(
     (release) => release.short === 0 && projects.has(release.projectId) && inWindow(release.at),
@@ -103,7 +102,7 @@ export function releaseCalendar(
       at: long.at,
       line: long.line,
       timeZone: lineZone(plan, long.line),
-      series: project === undefined ? "" : seriesOf(project.config),
+      series: pack.ok ? pack.pack.series : "",
       project: { id: long.projectId, title: project?.title ?? "" },
       items: items.map((item) => {
         const short = item.short ?? 0;
@@ -164,10 +163,10 @@ export function releaseCalendar(
     // Only a project with its video made can take a time.
     candidates: options.candidates.flatMap((id) => {
       const project = projects.get(id);
-      if (project === undefined || scheduled.has(id)) return [];
+      if (project === undefined || scheduled.has(id) || !videoMade(deps.db, id)) return [];
       const pack = uploadPack(deps, id);
       if (!pack.ok || pack.pack.items[0]?.video == null) return [];
-      return [{ id, title: project.title, series: seriesOf(project.config) }];
+      return [{ id, title: project.title, series: pack.pack.series }];
     }),
   };
 }

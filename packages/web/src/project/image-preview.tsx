@@ -67,6 +67,7 @@ export function ImagePreview({
         />
       ) : (
         <MediaFrame
+          small
           className="max-w-[240px]"
           alt={`Retained scene ${index + 1}`}
           src={revisionFileUrl(api, view.revision.projectId, view.revision.id, retained.recordId)}

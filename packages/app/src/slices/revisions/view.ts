@@ -54,6 +54,24 @@ export function getRevisionView(
   };
 }
 
+// The Shorts step's pick, which the Shorts editor reads (`revision-shorts.tsx`).
+const pickKey = "shorts:pick";
+
+// The view as the project page reads it. What each finished part holds is left out except where
+// the page shows it (a narration chunk's words, the shorts' pick): the prompts and timings of the
+// others are most of a long video's version, megabytes sent and parsed before its player shows.
+// Versions reads a version whole.
+export function pageView(view: RevisionView): RevisionView {
+  return {
+    ...view,
+    pieces: view.pieces.map((row) =>
+      row.key === pickKey || (row.stageKind === "audio" && row.piece.kind === "chunk")
+        ? row
+        : { ...row, piece: { ...row.piece, payload: null } },
+    ),
+  };
+}
+
 // An output a step can read: selected, its file on disk and finished, narrowed to one role or
 // one step's outputs when given.
 export interface OutputMatch {

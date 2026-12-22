@@ -292,6 +292,53 @@ describe("a run beside another project's call on the same plan", () => {
   });
 });
 
+describe("other calls long before and after a project's own", () => {
+  const week = (usedPercent: number) => [
+    { kind: "weekly", usedPercent, resetsAt: "2026-10-01T00:00:00.000Z" },
+  ];
+  function calls(db: ReturnType<typeof database>) {
+    db.exec("INSERT INTO projects VALUES ('p2','Other','16:9','{}','2026-09-27','2026-09-27')");
+    const use = db.prepare(
+      `INSERT INTO provider_usage (id, project_id, stage, kind, provider, model, tokens_in, wall_ms, on_plan, created_at)
+       VALUES (?,?,'article','llm','claude-code','sonnet',1000,?,1,?)`,
+    );
+    const read = db.prepare(
+      "INSERT INTO plan_limit_readings (id, project_id, account, reading_json, created_at) VALUES (?,?,'claude-code',?,?)",
+    );
+    return (id: string, project: string, wallMs: number, ended: string, percent: number) => {
+      use.run(id, project, wallMs, ended);
+      read.run(id, project, JSON.stringify({ after: week(percent), usageId: id }), ended);
+    };
+  }
+
+  it("takes the reading just before a call and ignores the ones outside its gap", () => {
+    const db = database();
+    const call = calls(db);
+    call("old", "p2", 1000, "2026-09-27T09:00:00.000Z", 5);
+    call("just", "p2", 1000, "2026-09-27T09:55:00.000Z", 20);
+    call("own", "p1", 60_000, "2026-09-27T10:01:00.000Z", 23);
+    call("later", "p2", 1000, "2026-09-27T18:00:00.000Z", 60);
+    expect(runCostOf(db, "p1").plans[0]?.windows[0]).toMatchObject({
+      usedPercent: 3,
+      basis: "measured",
+      fromPercent: 20,
+      nowPercent: 23,
+    });
+  });
+
+  it("splits with a call that began during it and ended hours after", () => {
+    const db = database();
+    const call = calls(db);
+    call("just", "p2", 1000, "2026-09-27T09:55:00.000Z", 20);
+    call("own", "p1", 60_000, "2026-09-27T10:01:00.000Z", 24);
+    call("long", "p2", 4 * 60 * 60_000, "2026-09-27T14:00:30.000Z", 60);
+    expect(runCostOf(db, "p1").plans[0]?.windows[0]).toMatchObject({
+      usedPercent: 2,
+      basis: "split",
+    });
+  });
+});
+
 describe("a project saved before each call's own readings were kept", () => {
   it("shows the account's rise while it ran, never above 100%, marked approximate", () => {
     const db = database();

@@ -151,6 +151,7 @@ import {
   settleFilesLocation,
 } from "./slices/storage/files-location.js";
 import { createPlaces, recoverPlaces } from "./slices/storage/places.js";
+import { createPreviews } from "./slices/storage/previews.js";
 import { reconcileStorage } from "./slices/storage/reconcile.js";
 import {
   installUnpackedExtension,
@@ -931,6 +932,7 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
       files: filesService,
       ...(rebuild.measureAudio === undefined ? {} : { measureAudio: rebuild.measureAudio }),
       decodePeaks: (path, signal) => decodePeaks(ffmpeg, path, signal),
+      previews: createPreviews({ paths, ffmpeg, runFfmpeg, log }),
       openFolder,
       folderLocation: {
         ...folderConfiguration,

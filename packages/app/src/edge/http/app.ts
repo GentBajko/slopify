@@ -123,6 +123,8 @@ export interface AppDeps {
     | undefined;
   // Reads a narration file's loudness for the live view's waveform (ffmpeg in production).
   readonly decodePeaks?: DecodePeaks | undefined;
+  // Small copies of pictures for the grids; absent, a grid gets the originals.
+  readonly previews?: import("../../slices/storage/previews.js").Previews | undefined;
   readonly openFolder?: (path: string) => Promise<void>;
   readonly installationPending?: () => boolean;
   readonly folderLocation?: {

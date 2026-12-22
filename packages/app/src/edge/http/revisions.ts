@@ -7,10 +7,11 @@ import { agentActionsOf } from "../../slices/agents/repo.js";
 import { previewRebuildSchema, startRebuildSchema } from "../../slices/rebuild/model.js";
 import { narrationChunkOrder } from "../../slices/rebuild/runtime-narration-text.js";
 import { previewRebuild, startRebuild } from "../../slices/rebuild/service.js";
+import { earlierPicture } from "../../slices/revisions/earlier-picture.js";
 import { ensureBaseline, restoreRevision, saveRevision } from "../../slices/revisions/index.js";
 import { currentRevisionId, listRevisionHistory } from "../../slices/revisions/repo.js";
 import { restoreRevisionSchema, saveRevisionSchema } from "../../slices/revisions/schema.js";
-import { getRevisionView } from "../../slices/revisions/view.js";
+import { getRevisionView, pageView } from "../../slices/revisions/view.js";
 import type { AppDeps } from "./app.js";
 import { idParam, idString } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
@@ -96,13 +97,25 @@ export function revisionRoutes(deps: AppDeps) {
             })
           : refused(c, deps, projectId, { reason: "no-project" });
       })
+      // `?for=page` is the project page's own reading of it (`pageView`).
       .get("/:id/revisions/:revisionId", zValidator("param", revisionParam, onInvalid), (c) => {
         const { id: projectId, revisionId } = c.req.valid("param");
         const view = getRevisionView(deps, projectId, revisionId);
         return view === undefined
           ? refused(c, deps, projectId, { reason: "no-revision" })
-          : c.json({ view });
+          : c.json({ view: c.req.query("for") === "page" ? pageView(view) : view });
       })
+      // Compare with previous: the picture this one replaced, or null.
+      .get(
+        "/:id/revisions/:revisionId/earlier-picture/:recordId",
+        zValidator("param", revisionParam.extend({ recordId: id }), onInvalid),
+        (c) => {
+          const { id: projectId, revisionId, recordId } = c.req.valid("param");
+          return c.json({
+            earlier: earlierPicture(deps, projectId, revisionId, recordId) ?? null,
+          });
+        },
+      )
       // Chunk keys in spoken order, so the Narration editor numbers chunks the way a subtitle
       // error names them. Building the plan is the costly part, so it has its own request.
       .get(

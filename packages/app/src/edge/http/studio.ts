@@ -6,9 +6,10 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { transact } from "../../kernel/db/tx.js";
 import { derive } from "../../kernel/runner/graph.js";
-import { listProjects, projectById, stagesOf } from "../../slices/admission/repo.js";
+import { listProjectHeads } from "../../slices/admission/heads.js";
+import { listProjects, projectById, stageStandingsByProject } from "../../slices/admission/repo.js";
 import { channelById, projectChannels } from "../../slices/channels/repo.js";
-import { isSampleProject } from "../../slices/onboarding/sample.js";
+import { isSampleProject, sampleProjectIds } from "../../slices/onboarding/sample.js";
 import { scheduleById, scheduleRunOfProject } from "../../slices/schedules/repo.js";
 import { readSetting, writeSetting } from "../../slices/settings/repo.js";
 import { findDownload } from "../../slices/storage/downloads.js";
@@ -20,7 +21,7 @@ import {
   studioPlaylistMax,
   studioUploadUrl,
 } from "../../slices/studio/model.js";
-import { packItem, uploadPack } from "../../slices/studio/pack.js";
+import { packItem, uploadPack, videoMade } from "../../slices/studio/pack.js";
 import { writeUploadPick } from "../../slices/studio/pick.js";
 import {
   postingPlanSchema,
@@ -224,15 +225,17 @@ export function studioRoutes(deps: AppDeps) {
   // prepared (`releases.ts`).
   // A long video already on YouTube keeps when it went up; its shorts still get times.
   // A sample never gets a time: it isn't going to YouTube.
-  const planned = (projectId: string): void => {
+  const planned = (projectId: string, plan = readPlan(deps.db)): void => {
     if (isSampleProject(deps.db, projectId)) return;
     const long = videoOf(deps.db, projectId, null);
     const out = long?.uploadState === "done" ? long.recordedAt : undefined;
+    // Known before its pack is built, which reads every file the project made.
+    if (out === undefined && !videoMade(deps.db, projectId)) return;
     const result = uploadPack(deps, projectId);
     if (!result.ok || (out === undefined && result.pack.items[0]?.video == null)) return;
     planReleases(
       deps.db,
-      readPlan(deps.db),
+      plan,
       {
         id: projectId,
         ...whoOf(projectId, result.pack.series),
@@ -257,9 +260,11 @@ export function studioRoutes(deps: AppDeps) {
   const finishedProjects = () => {
     const uploads = uploadedProjects(deps.db);
     const aside = setAsideProjects(deps.db);
-    return listProjects(deps.db).filter((project) => {
-      if (uploads.has(project.id) || isSampleProject(deps.db, project.id)) return false;
-      const state = derive(stagesOf(deps.db, project.id), project.paused === true);
+    const samples = new Set(Object.values(sampleProjectIds(deps.db)));
+    const standings = stageStandingsByProject(deps.db);
+    return listProjectHeads(deps.db).filter((project) => {
+      if (uploads.has(project.id) || samples.has(project.id)) return false;
+      const state = derive(standings.get(project.id) ?? [], project.paused === true);
       return (
         state === "done" || state === "partial" || (state === "pending" && aside.has(project.id))
       );
@@ -323,11 +328,12 @@ export function studioRoutes(deps: AppDeps) {
           const finished = finishedProjects();
           // Every finished project gets its times, and so does any project already holding a
           // release (its shorts may still need theirs).
+          const plan = readPlan(deps.db);
           for (const id of new Set([
             ...finished.map((project) => project.id),
             ...allReleases(deps.db).map((release) => release.projectId),
           ]))
-            planned(id);
+            planned(id, plan);
           return c.json(
             releaseCalendar(deps, {
               now: deps.clock.now(),

@@ -6,6 +6,7 @@ import { findDownload, imagesZip } from "../../slices/storage/downloads.js";
 import type { AppDeps } from "./app.js";
 import { fileResponse } from "./byte-range.js";
 import { projectIdParam } from "./ids.js";
+import { previewAnswer } from "./preview.js";
 import { onInvalid, problem } from "./problem.js";
 import { waveformAnswer } from "./waveform.js";
 
@@ -24,6 +25,7 @@ const assetParam = projectIdParam.extend({
 export function fileRoutes(deps: AppDeps) {
   const storage: DownloadDeps = { db: deps.db, paths: deps.paths };
   const waveform = waveformAnswer(deps.decodePeaks);
+  const preview = previewAnswer(deps.previews, false);
 
   return (
     new Hono()
@@ -59,6 +61,8 @@ export function fileRoutes(deps: AppDeps) {
         if (download.text === undefined) {
           const bars = await waveform(c, download);
           if (bars !== undefined) return bars;
+          const small = await preview(c, projectId, download);
+          if (small !== undefined) return small;
         }
         // The YouTube description and tags as the page shows them, edits and links in.
         if (download.text !== undefined)

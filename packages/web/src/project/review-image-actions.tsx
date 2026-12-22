@@ -45,15 +45,18 @@ export function TileMore({
       : variant !== undefined
         ? thumbnailPiece(variant)
         : undefined;
+  const canReplace = replaceable && piece !== undefined;
   const replace =
-    replaceable && piece !== undefined && requestEdit !== undefined
+    canReplace && requestEdit !== undefined
       ? () => {
           requestEdit({ section: "images", change: (edit) => edit });
           focusPiece(piece);
         }
       : undefined;
-  // With nothing else in it, More waits for the earlier picture before it shows at all.
-  const alone = replace === undefined && onDelete === undefined;
+  // With nothing else in it, More waits for the earlier picture before it shows at all. A
+  // replacement the page can't take this moment (its settings are opening) still counts: it
+  // shows greyed, and nothing is looked up because of it.
+  const alone = !canReplace && onDelete === undefined;
   const compare = useCompare(output, name, aspect, alone);
   if (alone && compare.open === undefined) return null;
   return (
@@ -74,11 +77,11 @@ export function TileMore({
           {compare.open === undefined ? null : (
             <MenuItem onSelect={compare.open}>Compare with previous</MenuItem>
           )}
-          {replace === undefined ? null : (
-            <MenuItem disabled={disabled} onSelect={replace}>
+          {canReplace ? (
+            <MenuItem disabled={disabled || replace === undefined} onSelect={() => replace?.()}>
               Replace with my file
             </MenuItem>
-          )}
+          ) : null}
           {onDelete === undefined ? null : (
             <>
               <MenuSeparator />
