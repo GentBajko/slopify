@@ -1,6 +1,7 @@
 import { statSync } from "node:fs";
 import { zValidator } from "@hono/zod-validator";
 import { type Context, Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import { designBudgetRoom } from "../../slices/designs/budget.js";
 import type { DraftReviewDeps } from "../../slices/play-drafts/model.js";
@@ -33,11 +34,7 @@ import {
 } from "../../slices/template-studio/for-all.js";
 import { createFreeSamples, type FreeSamples } from "../../slices/template-studio/free.js";
 import { enqueueJob } from "../../slices/template-studio/jobs.js";
-import {
-  type StudioRefusal,
-  type StudioResult,
-  templateSections,
-} from "../../slices/template-studio/model.js";
+import { type StudioRefusal, templateSections } from "../../slices/template-studio/model.js";
 import { exportPack, packLimits } from "../../slices/template-studio/pack.js";
 import { importPack } from "../../slices/template-studio/pack-import.js";
 import { packSampleFileOf, packSamples } from "../../slices/template-studio/pack-samples.js";
@@ -103,16 +100,18 @@ export interface TemplateStudioService {
   readonly acks?: UnknownAcks | undefined;
 }
 
+// A refusal as its HTTP answer; `more` is what the page needs beside the sentence.
 export function refusedStudio(
   c: Context,
-  result: Extract<StudioResult<never>, { ok: false }>,
+  result: { readonly reason: StudioRefusal; readonly message: string },
+  more: Readonly<Record<string, unknown>> = {},
 ): Response {
   const status =
     result.reason === "not-found" ? 404 : result.reason === "invalid-input" ? 400 : 409;
   return problem(c, {
     status,
     detail: result.message,
-    extensions: { reason: result.reason },
+    extensions: { reason: result.reason, ...more },
   });
 }
 
@@ -139,16 +138,7 @@ function refusedWithQuote(
   c: Context,
   result: { readonly reason: StudioRefusal; readonly message: string; readonly quote?: unknown },
 ): Response {
-  const status =
-    result.reason === "not-found" ? 404 : result.reason === "invalid-input" ? 400 : 409;
-  return problem(c, {
-    status,
-    detail: result.message,
-    extensions: {
-      reason: result.reason,
-      ...(result.quote === undefined ? {} : { quote: result.quote }),
-    },
-  });
+  return refusedStudio(c, result, result.quote === undefined ? {} : { quote: result.quote });
 }
 
 function service(deps: AppDeps): TemplateStudioService {
@@ -189,7 +179,13 @@ export function studioDeps(
 export function templateStudioRoutes(deps: AppDeps) {
   const studio = service(deps);
   const read = studioDeps(deps, studio);
-  const review = studio.review ?? deps.drafts;
+  const reviewing = studio.review ?? deps.drafts;
+  // Goes before every route that prices or makes a paid sample.
+  const priced = createMiddleware<{ Variables: { review: DraftReviewDeps } }>(async (c, next) => {
+    if (reviewing === undefined) return problem(c, { status: 503, detail: unpriced });
+    c.set("review", reviewing);
+    return await next();
+  });
   const acks = studio.acks ?? createUnknownAcks();
   // Work was queued for a template's sample: start on it, and tell the open pages.
   const sampleQueued = (templateId: string): void => {
@@ -233,26 +229,31 @@ export function templateStudioRoutes(deps: AppDeps) {
       })
       // Settings → Production defaults → Make samples for all: the total first, then each sample
       // that fits today's budget queued at its price, the rest waiting on the budget.
-      .post("/samples-for-all/quote", async (c) => {
-        if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+      .post("/samples-for-all/quote", priced, async (c) => {
+        const review = c.get("review");
         return c.json(await quoteSamplesForAll({ db: deps.db, clock: deps.clock, review, acks }));
       })
-      .post("/samples-for-all", zValidator("json", samplesForAllSchema, onInvalid), async (c) => {
-        if (review === undefined) return problem(c, { status: 503, detail: unpriced });
-        const result = await makeSamplesForAll(
-          { db: deps.db, clock: deps.clock, review, acks },
-          c.req.valid("json"),
-        );
-        if (!result.ok) return refusedWithQuote(c, result);
-        studio.wake();
-        for (const templateId of [...result.value.queued, ...result.value.held])
-          deps.hub.emitGlobal({ type: "template.sample", templateId });
-        return c.json(result.value, 202);
-      })
+      .post(
+        "/samples-for-all",
+        zValidator("json", samplesForAllSchema, onInvalid),
+        priced,
+        async (c) => {
+          const review = c.get("review");
+          const result = await makeSamplesForAll(
+            { db: deps.db, clock: deps.clock, review, acks },
+            c.req.valid("json"),
+          );
+          if (!result.ok) return refusedWithQuote(c, result);
+          studio.wake();
+          for (const templateId of [...result.value.queued, ...result.value.held])
+            deps.hub.emitGlobal({ type: "template.sample", templateId });
+          return c.json(result.value, 202);
+        },
+      )
       // Import pack: a pack someone exported becomes a new, unchecked template. Read whole
       // (a pack is at most 30 MB), checked, then written in one go.
-      .post("/packs/import", async (c) => {
-        if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+      .post("/packs/import", priced, async (c) => {
+        const review = c.get("review");
         let tooLarge = false;
         const bytes = await readMultipart(c.req.raw, async (content) => {
           const chunks: Uint8Array[] = [];
@@ -296,8 +297,9 @@ export function templateStudioRoutes(deps: AppDeps) {
           z.object({ section: z.enum(templateSections), item: z.string().max(200).optional() }),
           onInvalid,
         ),
+        priced,
         async (c) => {
-          if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+          const review = c.get("review");
           const { section, item } = c.req.valid("query");
           const result = await getAnatomy(
             { db: deps.db, paths: deps.paths, log: deps.log, review },
@@ -317,15 +319,7 @@ export function templateStudioRoutes(deps: AppDeps) {
         async (c) => {
           const id = c.req.valid("param").id;
           const result = await markReady(read, id, c.req.valid("json"));
-          if (!result.ok) {
-            const status =
-              result.reason === "not-found" ? 404 : result.reason === "invalid-input" ? 400 : 409;
-            return problem(c, {
-              status,
-              detail: result.message,
-              extensions: { reason: result.reason, problems: result.problems },
-            });
-          }
+          if (!result.ok) return refusedStudio(c, result, { problems: result.problems });
           if (!result.value.replayed)
             deps.hub.emitGlobal({ type: "template.sample", templateId: id });
           return c.json(result.value);
@@ -342,8 +336,9 @@ export function templateStudioRoutes(deps: AppDeps) {
         "/:id/say-it-as/quote",
         zValidator("param", param, onInvalid),
         zValidator("json", sayItAsSchema.unwrap().pick({ written: true, spoken: true }), onInvalid),
+        priced,
         (c) => {
-          if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+          const review = c.get("review");
           const result = quoteSayItAs(
             { ...sayDeps, review },
             c.req.valid("param").id,
@@ -357,8 +352,9 @@ export function templateStudioRoutes(deps: AppDeps) {
         "/:id/say-it-as",
         zValidator("param", param, onInvalid),
         zValidator("json", sayItAsSchema, onInvalid),
+        priced,
         async (c) => {
-          if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+          const review = c.get("review");
           const id = c.req.valid("param").id;
           const result = await sayItAs({ ...sayDeps, review, acks }, id, c.req.valid("json"));
           if (!result.ok) return refusedWithQuote(c, result);
@@ -376,8 +372,9 @@ export function templateStudioRoutes(deps: AppDeps) {
         "/:id/quote",
         zValidator("param", param, onInvalid),
         zValidator("json", quoteBody, onInvalid),
+        priced,
         async (c) => {
-          if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+          const review = c.get("review");
           const id = c.req.valid("param").id;
           const body = c.req.valid("json");
           const quoteDeps = { db: deps.db, clock: deps.clock, review };
@@ -407,8 +404,9 @@ export function templateStudioRoutes(deps: AppDeps) {
         "/:id/save",
         zValidator("param", param, onInvalid),
         zValidator("json", saveStudioSchema, onInvalid),
+        priced,
         async (c) => {
-          if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+          const review = c.get("review");
           const id = c.req.valid("param").id;
           const result = await saveStudio(
             { db: deps.db, clock: deps.clock, review, acks },
@@ -427,8 +425,9 @@ export function templateStudioRoutes(deps: AppDeps) {
         "/:id/topic",
         zValidator("param", param, onInvalid),
         zValidator("json", topicSchema, onInvalid),
+        priced,
         async (c) => {
-          if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+          const review = c.get("review");
           const id = c.req.valid("param").id;
           const result = await setSampleTopic(
             { db: deps.db, clock: deps.clock, review, acks },
@@ -445,8 +444,9 @@ export function templateStudioRoutes(deps: AppDeps) {
         "/:id/full-script",
         zValidator("param", param, onInvalid),
         zValidator("json", fullScriptSchema, onInvalid),
+        priced,
         async (c) => {
-          if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+          const review = c.get("review");
           const id = c.req.valid("param").id;
           const result = await setFullScript(
             { db: deps.db, clock: deps.clock, review, acks },
@@ -528,8 +528,9 @@ export function templateStudioRoutes(deps: AppDeps) {
         "/:id/bakeoff/quote",
         zValidator("param", param, onInvalid),
         zValidator("json", bakeoffQuoteSchema, onInvalid),
+        priced,
         async (c) => {
-          if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+          const review = c.get("review");
           const result = await quoteBakeoff(
             { db: deps.db, clock: deps.clock, review, paths: deps.paths, log: deps.log },
             c.req.valid("param").id,
@@ -542,8 +543,9 @@ export function templateStudioRoutes(deps: AppDeps) {
         "/:id/bakeoff",
         zValidator("param", param, onInvalid),
         zValidator("json", bakeoffStartSchema, onInvalid),
+        priced,
         async (c) => {
-          if (review === undefined) return problem(c, { status: 503, detail: unpriced });
+          const review = c.get("review");
           const id = c.req.valid("param").id;
           const result = await startBakeoff(
             {
