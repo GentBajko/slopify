@@ -8,7 +8,9 @@ import type { BuiltInBed } from "./ambient-bed.js";
 import { probeDurationMs, resolveFfmpeg } from "./ffmpeg.js";
 import { planRender } from "./plan.js";
 import { renderSlideshow } from "./slideshow.js";
-import "./small-frames.fake.js";
+import { smallFrames } from "./small-frames.fake.js";
+
+smallFrames();
 
 // The ambient bed rendered for real with the bundled ffmpeg, under a 3 s tone standing in for
 // the narration: the video runs on for the tail, the bed is still heard after the voice ends,

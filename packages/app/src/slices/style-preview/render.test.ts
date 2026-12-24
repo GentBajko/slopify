@@ -7,10 +7,12 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { layout } from "../../kernel/paths.js";
 import { legacyVideoEdit } from "../video/edit-settings.js";
 import { probeDurationMs, resolveFfmpeg } from "../video/ffmpeg.js";
+import { smallFrames } from "../video/small-frames.fake.js";
 import { bundledSampleAssets } from "./narration.js";
 import { ffmpegStylePreview } from "./render.js";
 import { normalizeStylePreview } from "./settings.js";
-import "../video/small-frames.fake.js";
+
+smallFrames();
 
 // One real render with this machine's ffmpeg: captions burned in, a transition, the Look and a
 // chapter card, on the bundled sample's images and narration. Skipped where there is no ffmpeg.

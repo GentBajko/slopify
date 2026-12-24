@@ -22,7 +22,9 @@ import { resolveFfmpeg } from "./ffmpeg.js";
 import type { PlanInput } from "./plan.js";
 import { planRender } from "./plan.js";
 import { burnParts, renderSlideshow } from "./slideshow.js";
-import "./small-frames.fake.js";
+import { smallFrames } from "./small-frames.fake.js";
+
+smallFrames();
 
 // The disk the clip cache sees, so a test can give it room whatever the machine has left.
 vi.mock("node:fs", async (importOriginal) => {

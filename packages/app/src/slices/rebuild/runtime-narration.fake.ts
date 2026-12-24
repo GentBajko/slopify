@@ -14,11 +14,11 @@ import { currentRevisionId } from "../revisions/repo.js";
 import { revisionFixture } from "../revisions/revision.fake.js";
 import { getRevisionView } from "../revisions/view.js";
 import { resolveFfmpeg } from "../video/ffmpeg.js";
+import { smallFramesHere } from "../video/small-frames.fake.js";
 import { admitInitialRevision } from "./runtime-admission.js";
 import { materializeAdmittedWork } from "./runtime-materialize.js";
 import { runRevisionInvocation } from "./runtime-run.js";
 import { executionStages, invocationReady } from "./runtime-store.js";
-import "../video/small-frames.fake.js";
 
 const model = {
   name: "Test",
@@ -90,6 +90,7 @@ export async function narrationFixture(
     readonly pump: (limit?: number) => Promise<void>;
   }
 > {
+  smallFramesHere();
   const h = revisionFixture();
   const count = vi.fn();
   const deps = {

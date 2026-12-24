@@ -14,6 +14,7 @@ import {
   revisionViewSchema,
 } from "../../src/slices/revisions/schema.js";
 import { resolveFfmpeg } from "../../src/slices/video/ffmpeg.js";
+import { smallFrames } from "../../src/slices/video/small-frames.fake.js";
 import {
   admissionSuccessSchema,
   post,
@@ -21,7 +22,8 @@ import {
   projectBodySchema,
   request,
 } from "./editable-projects.http.js";
-import "../../src/slices/video/small-frames.fake.js";
+
+smallFrames();
 
 const ffmpeg = resolveFfmpeg(process.env, ffmpegStatic);
 const running: Boot[] = [];

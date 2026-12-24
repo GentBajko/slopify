@@ -20,7 +20,7 @@ import { currentRevisionId } from "../src/slices/revisions/repo.js";
 import { getRevisionView } from "../src/slices/revisions/view.js";
 import { insertVoice } from "../src/slices/settings/repo.js";
 import { resolveFfmpeg } from "../src/slices/video/ffmpeg.js";
-import "../src/slices/video/small-frames.fake.js";
+import { smallFramesHere } from "../src/slices/video/small-frames.fake.js";
 
 export function deferred<T>(): {
   readonly promise: Promise<T>;
@@ -58,6 +58,7 @@ export async function composedFixture(
   // The caption aligner; the real one downloads a speech model.
   alignSubtitles?: SubtitleAligner,
 ) {
+  smallFramesHere();
   const h = await paidServiceFixture(upgradeFrom10);
   for (const voice of ["first", "second", "third", "changed"])
     insertVoice(h.deps.db, { id: voice, name: voice, provider: "openai-tts", voiceId: voice });

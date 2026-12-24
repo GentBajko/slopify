@@ -10,6 +10,7 @@ import {
 } from "../../src/slices/revisions/schema.js";
 import { outputPath } from "../../src/slices/storage/layout.js";
 import { stagedFileSchema } from "../../src/slices/storage/schema.js";
+import { smallFrames } from "../../src/slices/video/small-frames.fake.js";
 import { projectId, seedLegacy, verifyPcmWav } from "./editable-projects.fixture.js";
 import {
   admissionSuccessSchema,
@@ -27,6 +28,8 @@ import {
   stagingListSchema,
   wav,
 } from "./editable-projects.http.js";
+
+smallFrames();
 
 const running = new Set<Boot>();
 const roots: string[] = [];

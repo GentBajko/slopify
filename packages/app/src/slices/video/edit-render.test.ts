@@ -10,7 +10,9 @@ import type { TransitionKind } from "./edit-settings.js";
 import { probeDurationMs, resolveFfmpeg } from "./ffmpeg.js";
 import { type PlanEdit, type PlanInput, planRender } from "./plan.js";
 import { renderSlideshow } from "./slideshow.js";
-import "./small-frames.fake.js";
+import { smallFrames } from "./small-frames.fake.js";
+
+smallFrames();
 
 // The edit settings rendered for real with the bundled ffmpeg, on stills and tones it makes
 // itself: transitions keep the video exactly as long as its sound, the Look changes the

@@ -9,6 +9,7 @@ import { draftViewSchema, playStartResultSchema } from "../../src/slices/play-dr
 import { stagedFiles } from "../../src/slices/storage/repo.js";
 import { stagedFileSchema } from "../../src/slices/storage/schema.js";
 import * as telemetry from "../../src/slices/telemetry/record.js";
+import { smallFrames } from "../../src/slices/video/small-frames.fake.js";
 import {
   bytes,
   counts,
@@ -23,6 +24,8 @@ import {
   stagedBytes,
   suppliedDocument,
 } from "./play-drafts.http.js";
+
+smallFrames();
 
 const running = new Set<Boot>();
 const roots: string[] = [];

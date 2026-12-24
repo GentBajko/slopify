@@ -15,5 +15,5 @@
       "@app/*": ["../app/dist/*"]
     }
   },
-  "include": ["src", "aliases.ts", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "aliases.ts", "vite.config.ts", "vitest.*.ts"]
 }
