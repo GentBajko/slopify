@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Field, Input } from "@/components/kit/field";
 
-// A setting that is one number. An emptied box reads as empty, not as NaN.
+// A setting that is one number. One that isn't a number shows as an empty box.
 export function NumberSetting({
   label,
   help,

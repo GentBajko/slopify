@@ -1,7 +1,5 @@
 import { tagsLength } from "@app/slices/youtube/answer.js";
-import { chapterNotice, fitChapters } from "@app/slices/youtube/chapters.js";
 import {
-  composeDescription,
   type DescriptionField,
   type DescriptionFields,
   resolveFields,
@@ -10,19 +8,11 @@ import {
 } from "@app/slices/youtube/edits.js";
 import {
   descriptionMaxCharacters,
-  hashtagNote,
   pinnedCommentMaxCharacters,
   tagsMaxCharacters,
   titleMaxCharacters,
-  youtubeDescriptionProblem,
-  youtubeTitleProblem,
 } from "@app/slices/youtube/model.js";
-import {
-  fillPlaceholders,
-  linkKey,
-  mergeLinks,
-  previousVideoLink,
-} from "@app/slices/youtube/placeholders.js";
+import { linkKey, mergeLinks, previousVideoLink } from "@app/slices/youtube/placeholders.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { RefreshCwIcon } from "lucide-react";
@@ -35,7 +25,7 @@ import {
 } from "@/api";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
-import { ariaKeyShortcuts, useCommand } from "@/components/kit/command-palette";
+import { ariaKeyShortcuts } from "@/components/kit/command-palette";
 import { ConfirmDialog } from "@/components/kit/dialog";
 import { HelpLine } from "@/components/kit/field";
 import { helpScope } from "@/components/kit/info-tip";
@@ -46,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { keys } from "@/queries";
 import type { BodyProps } from "./body.js";
 import { outputsOf, roleOf } from "./body.js";
+import { composeYoutube } from "./compose-youtube.js";
 import { OnYoutube } from "./on-youtube.js";
 import { useOutputText } from "./parts.js";
 import { NamesNarratedNotice } from "./pronunciation-check.js";
@@ -53,13 +44,13 @@ import { useReadOnlySample } from "./read-only.js";
 import { ReleaseTimes } from "./release-times.js";
 import { RegenerateNowContext } from "./revision-action-context.js";
 import { YoutubeCopyContext } from "./section-copy.js";
+import { useYoutubeCommands, type YoutubeCopies } from "./youtube-commands.js";
 import {
   CopyButton,
   EditButton,
   FieldEditor,
   Filled,
   PartHead,
-  splitTags,
   TagChips,
 } from "./youtube-field.js";
 import { SampleNote } from "./youtube-sample.js";
@@ -132,47 +123,8 @@ export function YoutubeBlock({ stage, project, outputs }: Omit<BodyProps, "actio
     },
     onError: (error) => notify(`Couldn't save the change: ${error.message}`, "error"),
   });
-  // Copy description and Copy tags are palette commands too; they copy what is shown here,
-  // placeholders filled, so they read the latest text when run.
-  const copyLatest = useRef<{
-    description?: () => void;
-    tags?: () => void;
-    pinnedComment?: () => void;
-  }>({});
-  useCommand({
-    id: "project.copy-description",
-    title: "Copy description",
-    group: "This project",
-    context: project.title,
-    keywords: ["youtube", "description", "chapters", "clipboard"],
-    shortcut: shortcuts.copyDescription,
-    run: () =>
-      copyLatest.current.description === undefined
-        ? notify("The description has not been written yet.", "info")
-        : copyLatest.current.description(),
-  });
-  useCommand({
-    id: "project.copy-tags",
-    title: "Copy tags",
-    group: "This project",
-    context: project.title,
-    keywords: ["youtube", "tags", "clipboard"],
-    run: () =>
-      copyLatest.current.tags === undefined
-        ? notify("The tags have not been written yet.", "info")
-        : copyLatest.current.tags(),
-  });
-  useCommand({
-    id: "project.copy-pinned-comment",
-    title: "Copy pinned comment",
-    group: "This project",
-    context: project.title,
-    keywords: ["youtube", "comment", "pin", "clipboard"],
-    run: () =>
-      copyLatest.current.pinnedComment === undefined
-        ? notify("The pinned comment has not been written yet.", "info")
-        : copyLatest.current.pinnedComment(),
-  });
+  const copyLatest = useRef<YoutubeCopies>({});
+  useYoutubeCommands(project.title, copyLatest);
   if (project.config.youtubeDescription !== true && description === undefined) return null;
 
   const generated: DescriptionFields | undefined =
@@ -185,39 +137,21 @@ export function YoutubeBlock({ stage, project, outputs }: Omit<BodyProps, "actio
   const resolved = resolveFields(generated, edits.data?.fields ?? {});
   const shown = { ...shownFields(resolved), ...drafts };
   const links = mergeLinks(channelLinks.data?.links ?? [], edits.data?.links ?? []);
-  // The chapters as YouTube will take them (`slices/youtube/chapters.ts`): shown and copied
-  // fitted, with a note saying what changed; the stored text and the person's edit stay as
-  // they are, so editing starts from what was written.
-  const video = roleOf(own, "video");
-  const fitted = fitChapters(
-    shown.chapters,
-    video?.durationMs === null || video?.durationMs === undefined
-      ? undefined
-      : video.durationMs / 1000,
-  );
-  const adjusted = chapterNotice(fitted.adjustments);
-  const composed = composeDescription({ ...shown, chapters: fitted.text });
-  const filledDescription = fillPlaceholders(composed, links);
-  const filledTags = fillPlaceholders(shown.tags, links);
-  const filledComment = fillPlaceholders(shown.pinnedComment, links);
-  const unknown = [
-    ...filledDescription.unknown,
-    ...filledTags.unknown,
-    ...filledComment.unknown,
-  ].filter((name, index, all) => all.findIndex((one) => linkKey(one) === linkKey(name)) === index);
-  const tagList = splitTags(filledTags.text);
   const written = generated !== undefined;
-  // A description written before pinned comments existed has none until it is written again.
-  const commented = filledComment.text.trim() !== "";
-  const titleList = shown.titles
-    .split("\n")
-    .map((one) => one.trim())
-    .filter((one) => one !== "");
-  const titleProblem = titleList.map(youtubeTitleProblem).find((one) => one !== undefined);
-  const descriptionProblem = written
-    ? youtubeDescriptionProblem(filledDescription.text)
-    : undefined;
-  const hashtagLine = hashtagNote(shown.hashtags);
+  const text = composeYoutube(shown, links, roleOf(own, "video")?.durationMs ?? null, written);
+  const {
+    filledDescription,
+    filledTags,
+    filledComment,
+    adjusted,
+    unknown,
+    tagList,
+    commented,
+    titleList,
+    titleProblem,
+    descriptionProblem,
+    hashtagLine,
+  } = text;
   // The sample reads only: its text is copied, never edited or written again.
   const editable = written && !sample;
   // Use the written text drops the saved edit; its toast puts it back.
