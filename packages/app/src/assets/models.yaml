@@ -451,22 +451,24 @@ tts:
   - provider: openai-tts
     id: tts-1
     name: TTS-1
-    source: https://developers.openai.com/api/docs/guides/text-to-speech
+    source: https://developers.openai.com/api/docs/models/tts-1
     keywords:
       - tts
     pricing:
-      note: Price depends on your account or generated output; estimate unavailable.
+      perMillionCharacters: 15
+      note: OpenAI's listed rate, billed to your OpenAI account.
     tts:
       maxCharacters: 4096
       streaming: true
   - provider: openai-tts
     id: tts-1-hd
     name: TTS-1 HD
-    source: https://developers.openai.com/api/docs/guides/text-to-speech
+    source: https://developers.openai.com/api/docs/models/tts-1-hd
     keywords:
       - tts
     pricing:
-      note: Price depends on your account or generated output; estimate unavailable.
+      perMillionCharacters: 30
+      note: OpenAI's listed rate, billed to your OpenAI account.
     tts:
       maxCharacters: 4096
       streaming: true

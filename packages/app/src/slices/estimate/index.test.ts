@@ -319,6 +319,18 @@ describe("cost planning", () => {
       rmSync(dataDir, { recursive: true, force: true });
     }
   });
+  it("prices OpenAI's TTS-1 voices per character", () => {
+    const narration = (model: string) =>
+      estimateRun(
+        { ...draft, audio: { provider: "openai-tts", model, voice: "alloy" } },
+        {},
+        1500,
+        catalogue,
+      ).rows.find((row) => row.stage === "Narration");
+    // 10,000 provided characters at $15 and $30 per million.
+    expect(narration("tts-1")).toMatchObject({ low: 0.15, high: 0.15 });
+    expect(narration("tts-1-hd")).toMatchObject({ low: 0.3, high: 0.3 });
+  });
   it("keeps missing-catalogue charges unknown rather than reporting a free job", () => {
     const estimate = estimateRun(draft, {}, 1500);
     expect(estimate.rows.find((row) => row.stage === "Narration")?.low).toBeNull();
