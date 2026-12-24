@@ -42,7 +42,7 @@ export function weeklyReport(
   until: string,
   channelId?: string,
 ): WeeklyReport {
-  const summary = weekSummary(db, since, channelId);
+  const summary = weekSummary(db, since, channelId, new Date(until));
   const channels = channelId === undefined ? undefined : projectChannels(db);
   const failed: FailedRun[] = db
     .prepare(

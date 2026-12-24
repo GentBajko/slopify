@@ -27,7 +27,9 @@ export function homeRoutes(deps: Pick<AppDeps, "db" | "clock" | "catalogue" | "a
     new Hono()
       .get("/week", zValidator("query", weekQuery, onInvalid), (c) => {
         const { since, channelId } = c.req.valid("query");
-        return c.json(weekSummary(deps.db, new Date(since).toISOString(), channelId));
+        return c.json(
+          weekSummary(deps.db, new Date(since).toISOString(), channelId, deps.clock.now()),
+        );
       })
       // How far ahead the content is and what may stop the schedules, from the database now
       // and the hourly check's last answers: it never asks a CLI or waits for one.

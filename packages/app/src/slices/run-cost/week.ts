@@ -20,7 +20,8 @@ import { notTemplateSample, templateSampleProjects } from "../template-studio/re
 export interface PlanStanding {
   readonly account: PlanAccount;
   readonly name: string;
-  // The last reading the CLI gave, in percent of the window; null when it never reported one.
+  // The last reading the CLI gave, in percent of the window; null when it never reported one,
+  // or when the window has reset since.
   readonly weeklyPercent: number | null;
   readonly fiveHourPercent: number | null;
   readonly weeklyResetsAt: string | null;
@@ -67,7 +68,12 @@ const readingSchema = z.object({
 // `channelId` narrows the counts to one channel: its projects, and the calls made for its
 // schedules and itself. Plan standings are the account's whole allowance, which every channel
 // shares, so they are never narrowed.
-export function weekSummary(db: DatabaseSync, since: string, channelId?: string): WeekSummary {
+export function weekSummary(
+  db: DatabaseSync,
+  since: string,
+  channelId?: string,
+  now: Date = new Date(),
+): WeekSummary {
   const known = channelId === undefined ? undefined : knownChannels(db);
   const channels = channelId === undefined ? undefined : projectChannels(db);
   const projectInScope = (projectId: string): boolean =>
@@ -130,7 +136,7 @@ export function weekSummary(db: DatabaseSync, since: string, channelId?: string)
     unpriced,
     studioCost,
     apiEquivalent,
-    plans: planStandings(db),
+    plans: planStandings(db, now),
   };
 }
 
@@ -143,7 +149,8 @@ function knownChannels(db: DatabaseSync): ReadonlySet<string> {
   );
 }
 
-function planStandings(db: DatabaseSync): PlanStanding[] {
+// The allowance is back once a window resets, so a reading from before it says nothing now.
+function planStandings(db: DatabaseSync, now: Date): PlanStanding[] {
   return planAccounts.flatMap((account): PlanStanding[] => {
     const rows = db
       .prepare(
@@ -162,8 +169,12 @@ function planStandings(db: DatabaseSync): PlanStanding[] {
         ? parsed.data.after
         : (parsed.data.before ?? []);
       if (windows.length === 0) continue;
-      const weekly = windows.find((window) => window.kind === "weekly");
-      const fiveHour = windows.find((window) => window.kind === "five_hour");
+      const running = windows.filter(
+        (window) => window.resetsAt === null || Date.parse(window.resetsAt) > now.getTime(),
+      );
+      if (running.length === 0) return [];
+      const weekly = running.find((window) => window.kind === "weekly");
+      const fiveHour = running.find((window) => window.kind === "five_hour");
       return [
         {
           account,

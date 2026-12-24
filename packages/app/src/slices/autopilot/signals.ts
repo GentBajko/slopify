@@ -217,7 +217,7 @@ export function autopilotView(
       ...clis[id],
       login,
     })),
-    plans: weekSummary(deps.db, now.toISOString()).plans,
+    plans: weekSummary(deps.db, now.toISOString(), undefined, now).plans,
     openRouter: probes?.openRouter ?? null,
     disk: probes?.disk ?? null,
     schedules: schedules.map((one) => ({
