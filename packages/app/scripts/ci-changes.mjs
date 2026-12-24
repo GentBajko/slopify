@@ -1,12 +1,11 @@
-// Which of CI's slow checks a push needs (.github/workflows/ci.yml, job `changes`).
+// Whether a push needs CI's Docker smoke tests (.github/workflows/ci.yml, job `changes`).
 //
-// Windows and the Docker smoke tests run only on the way to a release (the app's version has
-// no tag yet), and then only when something they check changed since they last passed: the
-// newest commit on main where that job succeeded since the last release, or the last release
-// tag when none has. So the push that bumps the version runs them, and a docs push after it
-// doesn't run them again. Every release bumps the version in package.json and
-// package-lock.json, so a version-only change doesn't count. Writes `release`, `windows` and
-// `docker` to $GITHUB_OUTPUT (or prints them).
+// They run only on the way to a release (the app's version has no tag yet), and then only when
+// something they check changed since they last passed: the newest commit on main where that job
+// succeeded since the last release, or the last release tag when none has. So the push that
+// bumps the version runs them, and a docs push after it doesn't run them again. Every release
+// bumps the version in package.json and package-lock.json, so a version-only change doesn't
+// count. Writes `release` and `docker` to $GITHUB_OUTPUT (or prints them).
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
@@ -102,25 +101,18 @@ const touched = (pattern, from) => {
 };
 
 const shared = String.raw`^(package-lock\.json|package\.json|packages/app/package\.json|\.github/workflows/|packages/app/scripts/ci-changes\.mjs)`;
-// What the Windows job installs and tests: the package and how it starts and updates, and the
-// platform-specific code its test list covers.
-const windowsPaths = new RegExp(
-  `${shared}|^packages/app/(scripts/|src/(main\\.ts|edge/cli|edge/launch|edge/open-folder|edge/http/(files|fonts)|updater/|kernel/(paths|cli-command)|adapters/(ffmpeg|llm/)|adapter-registry-paths|slices/(fonts/|settings/cli-|storage/assets|video/|subtitles/|rebuild/(export-|runtime-export|runtime-subtitles)))|test/e2e/skeleton)`,
-);
 // What the container jobs build and test: the image, the Docker installer and the host bridge.
 const dockerPaths = new RegExp(
   `${shared}|^(Dockerfile|compose\\.yaml|\\.dockerignore|docker/)|^packages/app/(src/(edge/docker|edge/docker-install|edge/host-cli|host-cli|adapters/host-cli)|scripts/(container|host-cli|docker-install))`,
 );
 
-const windowsBase = (await lastPassed("windows")) ?? base;
 const dockerBase = (await lastPassed("container")) ?? base;
 const outputs = {
   release,
-  windows: release && touched(windowsPaths, windowsBase),
   docker: release && touched(dockerPaths, dockerBase),
 };
 const lines = Object.entries(outputs).map(([key, value]) => `${key}=${String(value)}`);
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
 console.log(
-  `Since ${base || "the start"} (Windows since ${windowsBase || "the start"}, Docker since ${dockerBase || "the start"}): ${lines.join(", ")}`,
+  `Since ${base || "the start"} (Docker since ${dockerBase || "the start"}): ${lines.join(", ")}`,
 );

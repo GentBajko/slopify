@@ -1,0 +1,37 @@
+name: Windows
+
+# Runs beside a release and never holds one up: nothing waits for it. A failure here means the
+# version just released has a problem on Windows, fixed in the next one.
+on:
+  push:
+    tags:
+      - '*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Verify the package can be launched both through npx and a global npm install.
+      # On the runner's work drive: its installs unpack tens of thousands of files, and the
+      # default temp folder is on the slower system drive.
+      - run: node packages/app/scripts/install-smoke.mjs
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+      # Only what differs on Windows: the native FFmpeg binary and fonts, boot (paths, lock,
+      # port), CLI discovery and process spawning, file and folder handling, and one full native
+      # run. Platform-neutral pipeline logic is covered by the Linux job.
+      - run: npx vitest run packages/app/src/adapters/ffmpeg.test.ts packages/app/src/main.test.ts packages/app/test/e2e/skeleton.test.ts packages/app/src/kernel/cli-command.test.ts packages/app/src/adapters/llm packages/app/src/slices/settings/cli-paths.test.ts packages/app/src/slices/settings/cli-status.test.ts packages/app/src/adapter-registry-paths.test.ts packages/app/src/edge/open-folder.test.ts packages/app/src/edge/http/files.test.ts packages/app/src/slices/storage/assets.test.ts packages/app/src/slices/fonts packages/app/src/edge/http/fonts.test.ts
+      - run: npx vitest run packages/app/src/slices/rebuild/export-video-native.test.ts packages/app/src/slices/rebuild/export-wav-join.test.ts
