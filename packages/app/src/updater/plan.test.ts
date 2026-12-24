@@ -73,7 +73,7 @@ it("requires both the candidate version and private token in the atomic activati
   expect(await updateCommitted(f.root, "0.6.1", token)).toBe(false);
 });
 
-it("prunes only obsolete updater-owned installs and backups after activation", async () => {
+it("prunes obsolete installs, backups with their sidecar files and the npm cache after activation", async () => {
   const root = await mkdtemp(join(tmpdir(), "slopify-update-prune-"));
   directories.push(root);
   const updates = join(root, "updates");
@@ -82,12 +82,17 @@ it("prunes only obsolete updater-owned installs and backups after activation", a
   for (const name of [
     "before-0.6.0-1.db",
     "before-0.6.1-2.db",
+    "before-0.6.0-1.db-shm",
+    "before-0.6.0-1.db-wal",
     "before-0.6.2-3.db",
+    "before-0.6.2-3.db-wal",
     "current.json",
     "operator-notes.txt",
   ])
     await writeFile(join(updates, name), name);
-  await mkdir(join(updates, "npm-cache"));
+  // npm's download cache only speeds the next install; it grew to gigabytes over many updates.
+  await mkdir(join(updates, "npm-cache", "_cacache"), { recursive: true });
+  await writeFile(join(updates, "npm-cache", "_cacache", "blob"), "blob");
   const rollbackBackup = join(updates, "before-0.6.2-3.db");
 
   await pruneUpdateArtifacts(root, "0.6.2", "0.6.1", rollbackBackup);
@@ -96,8 +101,8 @@ it("prunes only obsolete updater-owned installs and backups after activation", a
     "0.6.1",
     "0.6.2",
     "before-0.6.2-3.db",
+    "before-0.6.2-3.db-wal",
     "current.json",
-    "npm-cache",
     "operator-notes.txt",
   ]);
 });
