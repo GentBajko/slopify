@@ -3,6 +3,7 @@ import type { Hub } from "./edge/events/hub.js";
 import type { Clock } from "./kernel/clock.js";
 import { causedBy } from "./kernel/errors.js";
 import type { Log } from "./kernel/log.js";
+import { paced } from "./kernel/paced.js";
 import type { Paths } from "./kernel/paths.js";
 import type { Runner } from "./kernel/runner/index.js";
 import type { BackupService } from "./slices/backups/service.js";
@@ -97,14 +98,15 @@ export function startBackgroundTimers(deps: BackgroundDeps): { readonly stop: ()
 
   // Each project whose title, version or files changed is arranged into its readable folder
   // (`slices/storage/arrange.ts`) once nothing of it runs: a quarter second of it at a time,
-  // so the server keeps answering, and never while files move or an update installs.
-  const arrange = (): void => {
+  // so the server keeps answering, and never while files move or an update installs. Looking for
+  // changes reads every project, which takes seconds on a large library, so it is paced.
+  const arrange = paced(() => {
     if (!deps.arrangeAllowed() || readSetting(db, filesMoveKey) !== undefined) return;
     guarded(
       () => void arrangeChanged({ db, paths, places: deps.places, now: () => clock.now() }, 250),
       failed("storage.arrange"),
     );
-  };
+  });
 
   const timers = [
     setInterval(advanceQueue, 1000),
