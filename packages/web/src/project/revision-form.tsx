@@ -1,84 +1,31 @@
 import type { stageKinds } from "@app/kernel/pipeline.js";
-import { type MotionStyle, motionStyles, sourceOf } from "@app/slices/admission/model.js";
-import {
-  edgeSilenceSecondsMax,
-  imageSecondsMax,
-  imageSecondsMin,
-  motionStyleLabels,
-  silenceGapSecondsMax,
-  titleMax,
-  zoomPercentMax,
-} from "@app/slices/admission/rules.js";
+import { titleMax } from "@app/slices/admission/rules.js";
 import {
   channelName,
   extrasName,
   setupSectionNames,
 } from "@app/slices/project-templates/setup-sections.js";
-import { defaultSubtitles } from "@app/slices/subtitles/model.js";
 import { useQuery } from "@tanstack/react-query";
-import {
-  type ReactElement,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
-import type { Entry } from "@/api";
+import { type ReactElement, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/app-context";
-import { channelQuery, defaultChannelId } from "@/channels/api";
-import { DocumentThemePicker } from "@/components/document-theme-picker";
-import { Button } from "@/components/kit/button";
-import { Field, HelpLine, Input, Select, Textarea } from "@/components/kit/field";
-import { Fold } from "@/components/kit/fold";
-import { helpScope } from "@/components/kit/info-tip";
+import { Field, Input } from "@/components/kit/field";
 import { RailButton } from "@/components/kit/rail";
 import { RevisionLanguage } from "@/language/revision-language";
-import { cn } from "@/lib/utils";
-import { ShowFiguresToggle } from "@/play/describe-figures";
-import { FormatPicker } from "@/play/format-picker";
+import { withConfig } from "@/project/change-setting";
 import { entriesQuery, promptsQuery, providersQuery, voicesQuery } from "@/queries";
-import { subtitlesFor } from "@/subtitles/config";
-import { SubtitleControls } from "@/subtitles/controls";
-import { useVideoEditControls } from "@/video/edit-controls";
-import { StylePreview } from "@/video/style-preview";
-import { ArticleTextField } from "./article-text-field.js";
+import { ArticleSettings } from "./article-settings.js";
+import { CaptionSettings } from "./caption-settings.js";
 import { EditChannel } from "./edit-channel.js";
-import { editPreviewImageOf } from "./edit-preview-image.js";
-import { EditAmbientBed, EditLoudness, EditPauses } from "./edit-sound-and-scale.js";
-import { revisionFileUrl } from "./revision-api.js";
-import { editOfForm } from "./revision-form-state.js";
+import { ExtrasSettings } from "./extras-settings.js";
+import { IntroOutro } from "./intro-outro-setting.js";
 import { RevisionNarration } from "./revision-narration.js";
 import { type PromptPart, RevisionPrompts } from "./revision-prompts.js";
 import { RevisionProviders } from "./revision-providers.js";
 import { RevisionReviews } from "./revision-reviews.js";
-import { RevisionShorts } from "./revision-shorts.js";
 import { RevisionSource } from "./revision-source.js";
 import type { EditorProps, EditSection } from "./revision-workspace.js";
-import { RevisionYoutube } from "./revision-youtube.js";
-
-// The intro or outro picker's value for "this project's version" of an entry the Library has
-// changed since the project copied it.
-const keptValue = "\u0000kept:";
-
-// A group of settings inside a section: a sub-head, then its fields two to a row on desktop.
-function Group({
-  title,
-  children,
-  columns = true,
-}: {
-  readonly title: string;
-  readonly children: ReactNode;
-  readonly columns?: boolean;
-}) {
-  return (
-    <div className="space-y-4">
-      <h3 className="m-0 text-title-3">{title}</h3>
-      <div className={cn("grid min-w-0 gap-4", columns && "md:grid-cols-2")}>{children}</div>
-    </div>
-  );
-}
+import { SettingsGroup, type SettingsParts, SettingsSection } from "./settings-section.js";
+import { VideoSettings } from "./video-settings.js";
 
 export function RevisionForm(
   props: EditorProps & {
@@ -92,7 +39,6 @@ export function RevisionForm(
   },
 ): ReactElement {
   const { view, edit, onChange, onPending, fields } = props;
-  const formId = useId();
   const [section, setSection] = useState<EditSection>(
     props.focus?.section ?? props.opening ?? "title",
   );
@@ -137,24 +83,6 @@ export function RevisionForm(
   const prompts = useQuery(promptsQuery(api));
   const entries = useQuery(entriesQuery(api));
   const { config } = edit;
-  // The style preview draws on the establishing image or a cast picture, as Play's does.
-  const cast = useQuery(channelQuery(api, config.channelId ?? defaultChannelId));
-  const drawn = editPreviewImageOf(view, edit, cast.data?.cast ?? []);
-  // The establishing image the preview is drawn on is its poster too.
-  const drawnRecord =
-    drawn?.image.kind === "output"
-      ? view.outputs.find(
-          (row) =>
-            row.selected &&
-            row.available &&
-            drawn.image.kind === "output" &&
-            row.output.id === drawn.image.outputId,
-        )
-      : undefined;
-  const previewPoster =
-    drawnRecord === undefined
-      ? undefined
-      : revisionFileUrl(api, view.revision.projectId, view.revision.id, drawnRecord.recordId);
   const problem = (field: string) =>
     fields.find(
       (one) =>
@@ -162,16 +90,6 @@ export function RevisionForm(
         one.field === `config.${field}` ||
         one.field === `edit.config.${field}`,
     )?.message;
-  // Cuts, transitions, the Look and animated images; an old project gets settings only once
-  // one of them is changed.
-  const videoEdit = useVideoEditControls({
-    value: config.videoEdit,
-    narrated: config.sources.audio !== "off",
-    imageProvider: config.images?.provider ?? "",
-    problem,
-    language: config.language,
-    onChange: (next) => onChange({ ...edit, config: { ...config, videoEdit: next } }),
-  });
   // Named as Create's rows and Edit template's sections are (`setup-sections.ts`). Captions, the
   // made captions' own words, is the project's alone.
   const sections: readonly {
@@ -212,42 +130,40 @@ export function RevisionForm(
     { id: "channel", label: channelName },
   ];
   const current = sections.some((one) => one.id === section) ? section : "title";
-  const panel = (id: EditSection) => cn("min-w-0 space-y-6", current === id ? undefined : "hidden");
-  const number = (value: number) => (Number.isFinite(value) ? value : "");
-  const video = config.sources.video !== "off";
   const promptList = prompts.data?.prompts ?? [];
   const entryList = entries.data?.entries ?? [];
-  // Each stage's source (made by AI, supplied, or off) sits at the top of its own section.
-  const sourceField = (kind: (typeof stageKinds)[number]) => (
-    <RevisionSource
-      kind={kind}
-      edit={edit}
-      articleMarkdown={view.articleMarkdown}
-      problem={problem}
-      onChange={onChange}
-    />
-  );
-  const providerPart = (part: "text" | "voice" | "images") => (
-    <RevisionProviders
-      part={part}
-      projectId={view.revision.projectId}
-      edit={edit}
-      providers={providers.data?.providers ?? []}
-      voices={voices.data?.voices ?? []}
-      onChange={onChange}
-    />
-  );
-  const promptPart = (part: PromptPart) => (
-    <RevisionPrompts
-      part={part}
-      edit={edit}
-      projectId={view.revision.projectId}
-      saved={view.revision.config.imagePrompts}
-      prompts={promptList}
-      entries={entryList}
-      onChange={onChange}
-    />
-  );
+  const parts: SettingsParts = {
+    source: (kind: (typeof stageKinds)[number]) => (
+      <RevisionSource
+        kind={kind}
+        edit={edit}
+        articleMarkdown={view.articleMarkdown}
+        problem={problem}
+        onChange={onChange}
+      />
+    ),
+    providers: (part: "text" | "voice" | "images") => (
+      <RevisionProviders
+        part={part}
+        projectId={view.revision.projectId}
+        edit={edit}
+        providers={providers.data?.providers ?? []}
+        voices={voices.data?.voices ?? []}
+        onChange={onChange}
+      />
+    ),
+    prompts: (part: PromptPart) => (
+      <RevisionPrompts
+        part={part}
+        edit={edit}
+        projectId={view.revision.projectId}
+        saved={view.revision.config.imagePrompts}
+        prompts={promptList}
+        entries={entryList}
+        onChange={onChange}
+      />
+    ),
+  };
   return (
     <div className="grid min-w-0 gap-6 md:grid-cols-[180px_minmax(0,1fr)]">
       <nav aria-label="Edit sections" className="min-w-0 md:sticky md:top-4 md:self-start">
@@ -291,105 +207,29 @@ export function RevisionForm(
             ))}
           </ul>
         )}
-        <section
-          aria-label={setupSectionNames.topic}
-          hidden={current !== "title"}
-          className={panel("title")}
-        >
+        <SettingsSection id="title" label={setupSectionNames.topic} current={current}>
           <Field label="Project title" error={problem("title")}>
             <Input
               ref={titleField}
               value={config.title}
               maxLength={titleMax}
-              onChange={(event) =>
-                onChange({ ...edit, config: { ...config, title: event.target.value } })
-              }
+              onChange={(event) => onChange(withConfig(edit, { title: event.target.value }))}
             />
           </Field>
-          {promptPart("keywords")}
-        </section>
-        <section
-          aria-label={setupSectionNames.article}
-          hidden={current !== "article"}
-          className={panel("article")}
-        >
-          {sourceField("research")}
-          {sourceField("article")}
-          {config.sources.research === "provide" ? (
-            <Field
-              label="Research notes"
-              help="Given to the writer with the article prompt, in place of web research."
-              error={problem("provided.research")}
-            >
-              <Textarea
-                rows={6}
-                value={config.provided.research ?? ""}
-                onChange={(event) =>
-                  onChange({
-                    ...edit,
-                    config: {
-                      ...config,
-                      provided: { ...config.provided, research: event.target.value },
-                    },
-                  })
-                }
-              />
-            </Field>
-          ) : null}
-          {providerPart("text")}
-          {promptPart("article")}
-          {config.sources.article === "off" ? null : (
-            <>
-              <ArticleTextField
-                error={problem("content.articleMarkdown") ?? problem("provided.article")}
-                help={
-                  edit.content.articleEdited
-                    ? "Your edited article is kept when other settings change. Writing the article again replaces it."
-                    : undefined
-                }
-                value={
-                  (edit.content.articleEdited
-                    ? edit.content.articleMarkdown
-                    : view.articleMarkdown) ??
-                  edit.content.articleMarkdown ??
-                  config.provided.article ??
-                  ""
-                }
-                onChange={(text) =>
-                  onChange({
-                    ...edit,
-                    content: { ...edit.content, articleMarkdown: text, articleEdited: true },
-                  })
-                }
-              />
-              {config.sources.article === "generate" ? (
-                <div className="flex flex-col items-start gap-1" {...helpScope}>
-                  <Button
-                    onClick={() =>
-                      onChange({
-                        ...edit,
-                        regenerate: [...new Set([...(edit.regenerate ?? []), "article:body"])],
-                      })
-                    }
-                  >
-                    Write the article again after review
-                  </Button>
-                  <HelpLine>
-                    Paid writing calls when you make it again, with their cost shown first. It
-                    replaces your edits to the article.
-                  </HelpLine>
-                </div>
-              ) : null}
-            </>
-          )}
-        </section>
-        <section
-          aria-label={setupSectionNames.narration}
-          hidden={current !== "narration"}
-          className={panel("narration")}
-        >
-          {sourceField("audio")}
-          {providerPart("voice")}
+          {parts.prompts("keywords")}
+        </SettingsSection>
+        <SettingsSection id="article" label={setupSectionNames.article} current={current}>
+          <ArticleSettings
+            view={view}
+            edit={edit}
+            onChange={onChange}
+            problem={problem}
+            parts={parts}
+          />
+        </SettingsSection>
+        <SettingsSection id="narration" label={setupSectionNames.narration} current={current}>
+          {parts.source("audio")}
+          {parts.providers("voice")}
           <RevisionNarration
             edit={edit}
             view={view}
@@ -397,7 +237,7 @@ export function RevisionForm(
             error={problem("narrationPrompt")}
             onChange={onChange}
           />
-          <Group title="Intro and outro">
+          <SettingsGroup title="Intro and outro">
             {(["intro", "outro"] as const).map((category) => (
               <IntroOutro
                 key={category}
@@ -408,259 +248,45 @@ export function RevisionForm(
                 onChange={onChange}
               />
             ))}
-          </Group>
-          {promptPart("narration")}
-        </section>
-        <section
-          aria-label={setupSectionNames.images}
-          hidden={current !== "images"}
-          className={panel("images")}
-        >
-          {sourceField("images")}
-          {providerPart("images")}
-          {promptPart("images")}
-        </section>
-        <section
-          aria-label={setupSectionNames.video}
-          hidden={current !== "video"}
-          className={panel("video")}
-        >
-          {sourceField("video")}
-          <FormatPicker
-            value={config.format}
-            onPick={(format) => onChange({ ...edit, config: { ...config, format } })}
-          />
-          {video ? (
-            <Group title="Images and cuts">
-              <Field
-                label="Seconds per image"
-                help="How long each image stays on screen, 1 to 600 seconds."
-                error={problem("imageSeconds")}
-              >
-                <Input
-                  type="number"
-                  min={imageSecondsMin}
-                  max={imageSecondsMax}
-                  step={1}
-                  value={number(config.imageSeconds)}
-                  onChange={(event) =>
-                    onChange({
-                      ...edit,
-                      config: { ...config, imageSeconds: Number(event.target.value) },
-                    })
-                  }
-                />
-              </Field>
-              <Field
-                label="Zoom (%)"
-                help="How far each image zooms over its time on screen; 0 keeps it still."
-                error={problem("zoomPercent")}
-              >
-                <Input
-                  type="number"
-                  min={0}
-                  max={zoomPercentMax}
-                  step={0.5}
-                  value={number(config.zoomPercent)}
-                  onChange={(event) =>
-                    onChange({
-                      ...edit,
-                      config: { ...config, zoomPercent: Number(event.target.value) },
-                    })
-                  }
-                />
-              </Field>
-              <Field label="Motion" help="A mix of zooms and pans keeps a long video watchable.">
-                <Select
-                  value={config.motionStyle}
-                  onChange={(event) =>
-                    onChange({
-                      ...edit,
-                      config: { ...config, motionStyle: event.target.value as MotionStyle },
-                    })
-                  }
-                >
-                  {motionStyles.map((style) => (
-                    <option key={style} value={style}>
-                      {motionStyleLabels[style]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <div className="space-y-4 md:col-span-2">
-                {videoEdit.cuts}
-                {videoEdit.codec}
-                {videoEdit.look}
-                {config.sources.audio === "generate" && config.audio?.describeFigures === true ? (
-                  <ShowFiguresToggle
-                    tip="project.edit.show-figures"
-                    value={config.showFigures}
-                    onChange={(on) => {
-                      // Stored only when on.
-                      const { showFigures: _old, ...rest } = config;
-                      onChange({ ...edit, config: on ? { ...rest, showFigures: true } : rest });
-                    }}
-                  />
-                ) : null}
-              </div>
-            </Group>
-          ) : null}
-          <Fold
-            summary="Sound polish"
-            state={config.sources.audio === "off" ? "Silence only" : "Pauses, volume and silences"}
-          >
-            <div className="mt-3 space-y-6">
-              <div className="grid min-w-0 gap-4 md:grid-cols-2">
-                <Field
-                  label="Silence gap (seconds)"
-                  help="Quiet between the intro, the narration and the outro, when either is set."
-                  error={problem("silenceGapSeconds")}
-                >
-                  <Input
-                    type="number"
-                    min={0}
-                    max={silenceGapSecondsMax}
-                    step={0.1}
-                    value={number(config.silenceGapSeconds)}
-                    onChange={(event) =>
-                      onChange({
-                        ...edit,
-                        config: { ...config, silenceGapSeconds: Number(event.target.value) },
-                      })
-                    }
-                  />
-                </Field>
-                {config.sources.audio === "off" ? null : (
-                  <Field
-                    label="Silence at start and end (seconds)"
-                    help="Quiet before the narration starts and after it ends."
-                    error={problem("edgeSilenceSeconds")}
-                  >
-                    <Input
-                      type="number"
-                      min={0}
-                      max={edgeSilenceSecondsMax}
-                      step={0.5}
-                      value={number(config.edgeSilenceSeconds)}
-                      onChange={(event) =>
-                        onChange({
-                          ...edit,
-                          config: { ...config, edgeSilenceSeconds: Number(event.target.value) },
-                        })
-                      }
-                    />
-                  </Field>
-                )}
-              </div>
-              {config.sources.audio === "off" ? null : (
-                <>
-                  <EditPauses edit={edit} problem={problem} onChange={onChange} />
-                  <EditLoudness edit={edit} problem={problem} onChange={onChange} />
-                  {video ? (
-                    <EditAmbientBed edit={edit} problem={problem} onChange={onChange} />
-                  ) : null}
-                </>
-              )}
-            </div>
-          </Fold>
-        </section>
-        <section
-          aria-label="Captions"
-          hidden={current !== "captions"}
-          className={panel("captions")}
-        >
-          <div data-tour="project-subtitles">
-            <SubtitleControls
-              value={config.subtitles ?? defaultSubtitles}
-              format={config.format}
-              language={config.language}
-              audioEnabled={config.sources.audio !== "off"}
-              videoEnabled={video}
-              // With a video, the rendered style preview below shows the captions, as in Create.
-              showPreview={!video}
-              onChange={(subtitles) =>
-                onChange({
-                  ...edit,
-                  config: { ...config, subtitles: subtitlesFor(subtitles, config.sources) },
-                })
-              }
-              onUploading={markFont}
-              problem={problem}
-            />
-          </div>
-          {/* Mounted only while the section is open: each change renders a few seconds of video. */}
-          {current !== "captions" || !video ? null : (
-            <StylePreview
-              drawnOn={drawn?.drawnOn}
-              poster={previewPoster}
-              settings={{
-                format: config.format,
-                subtitles: {
-                  mode: (config.subtitles ?? defaultSubtitles).mode,
-                  fontId: (config.subtitles ?? defaultSubtitles).fontId,
-                  fontSize: (config.subtitles ?? defaultSubtitles).fontSize,
-                  position: (config.subtitles ?? defaultSubtitles).position ?? "bottom",
-                },
-                videoEdit: config.videoEdit,
-                image: drawn?.image,
-              }}
-            />
-          )}
-        </section>
-        <section
-          aria-label={extrasName}
-          hidden={current !== "outputs"}
-          className={panel("outputs")}
-        >
-          {sourceField("thumbnail")}
-          <RevisionYoutube
-            edit={edit}
+          </SettingsGroup>
+          {parts.prompts("narration")}
+        </SettingsSection>
+        <SettingsSection id="images" label={setupSectionNames.images} current={current}>
+          {parts.source("images")}
+          {parts.providers("images")}
+          {parts.prompts("images")}
+        </SettingsSection>
+        <SettingsSection id="video" label={setupSectionNames.video} current={current}>
+          <VideoSettings
             view={view}
-            prompts={promptList}
-            problem={problem}
+            edit={edit}
             onChange={onChange}
+            problem={problem}
+            parts={parts}
           />
-          {config.sources.audio !== "off" || config.shorts?.enabled === true ? (
-            <section aria-label="Shorts" className="space-y-4">
-              <h3 className="m-0 text-title-3">Shorts</h3>
-              <RevisionShorts
-                edit={edit}
-                view={view}
-                prompts={promptList}
-                problem={problem}
-                onChange={onChange}
-                onPending={markMusic}
-              />
-            </section>
-          ) : null}
-          {sourceField("document")}
-          {/* The look only once there is a PDF to lay out. */}
-          {config.sources.article === "off" ||
-          sourceOf(config.sources, "document") === "off" ? null : (
-            <div className="grid min-w-0 gap-4 md:grid-cols-2">
-              <Field
-                label="PDF look"
-                id={`${formId}-document-theme`}
-                help="One of the three ready looks, or one of your PDF looks."
-              >
-                <DocumentThemePicker
-                  id={`${formId}-document-theme`}
-                  disabled={false}
-                  value={config.document}
-                  onChange={(document) => {
-                    onChange({ ...edit, config: { ...config, document } });
-                  }}
-                />
-              </Field>
-            </div>
-          )}
-          {promptPart("outputs")}
-        </section>
-        <section
-          aria-label={setupSectionNames.checks}
-          hidden={current !== "checks"}
-          className={panel("checks")}
-        >
+        </SettingsSection>
+        <SettingsSection id="captions" label="Captions" current={current}>
+          <CaptionSettings
+            view={view}
+            edit={edit}
+            onChange={onChange}
+            problem={problem}
+            open={current === "captions"}
+            onUploading={markFont}
+          />
+        </SettingsSection>
+        <SettingsSection id="outputs" label={extrasName} current={current}>
+          <ExtrasSettings
+            view={view}
+            edit={edit}
+            onChange={onChange}
+            problem={problem}
+            parts={parts}
+            prompts={promptList}
+            onMusicPending={markMusic}
+          />
+        </SettingsSection>
+        <SettingsSection id="checks" label={setupSectionNames.checks} current={current}>
           {props.checks}
           <RevisionReviews
             edit={edit}
@@ -669,13 +295,9 @@ export function RevisionForm(
             problem={problem}
             onChange={onChange}
           />
-          {promptPart("checks")}
-        </section>
-        <section
-          aria-label={channelName}
-          hidden={current !== "channel"}
-          className={panel("channel")}
-        >
+          {parts.prompts("checks")}
+        </SettingsSection>
+        <SettingsSection id="channel" label={channelName} current={current}>
           <EditChannel
             edit={edit}
             saved={view.revision.config}
@@ -683,7 +305,7 @@ export function RevisionForm(
             onChange={onChange}
           />
           <RevisionLanguage edit={edit} error={problem("language")} onChange={onChange} />
-        </section>
+        </SettingsSection>
         {props.renderContent?.({
           view,
           edit,
@@ -694,99 +316,5 @@ export function RevisionForm(
         })}
       </fieldset>
     </div>
-  );
-}
-
-// The intro or the outro: off, an entry from the Library, or the wording this project copied
-// when the Library's entry of the same name has changed since (both are offered then).
-function IntroOutro({
-  category,
-  view,
-  edit,
-  entries,
-  onChange,
-}: {
-  readonly category: "intro" | "outro";
-  readonly view: EditorProps["view"];
-  readonly edit: EditorProps["edit"];
-  readonly entries: readonly Entry[];
-  readonly onChange: (edit: EditorProps["edit"]) => void;
-}): ReactElement {
-  const { config } = edit;
-  const chosen = config[category]?.name;
-  const copy = view.revision.content.promptTemplates[category];
-  const library = entries.find((entry) => entry.category === category && entry.name === chosen);
-  const split =
-    chosen !== undefined &&
-    library !== undefined &&
-    typeof copy === "string" &&
-    view.revision.config[category]?.name === chosen &&
-    copy !== library.body;
-  const current = edit.content.promptTemplates[category];
-  const kept = `${keptValue}${chosen ?? ""}`;
-  const value = chosen === undefined ? "" : split && current !== library?.body ? kept : chosen;
-  return (
-    <Field
-      label={category === "intro" ? "Intro" : "Outro"}
-      tip={category === "intro" ? "play.intro" : "play.outro"}
-    >
-      <Select
-        value={value}
-        onChange={(event) => {
-          if (event.target.value === kept && typeof copy === "string") {
-            // Back to the wording this project already had.
-            onChange(
-              editOfForm({
-                ...edit,
-                config: { ...config, [category]: view.revision.config[category] },
-                content: {
-                  ...edit.content,
-                  promptTemplates: { ...edit.content.promptTemplates, [category]: copy },
-                },
-              }),
-            );
-            return;
-          }
-          const selected = entries.find(
-            (entry) => entry.category === category && entry.name === event.target.value,
-          );
-          const next = { ...config };
-          if (selected === undefined) delete next[category];
-          else next[category] = { name: selected.name, mode: selected.mode };
-          onChange(
-            editOfForm({
-              ...edit,
-              config: next,
-              content:
-                selected === undefined
-                  ? edit.content
-                  : {
-                      ...edit.content,
-                      promptTemplates: {
-                        ...edit.content.promptTemplates,
-                        [category]: selected.body,
-                      },
-                    },
-            }),
-          );
-        }}
-      >
-        <option value="">Off</option>
-        {chosen !== undefined &&
-        !entries.some((entry) => entry.category === category && entry.name === chosen) ? (
-          <option value={chosen}>{chosen} (saved entry)</option>
-        ) : null}
-        {split ? <option value={kept}>{chosen} · this project's version</option> : null}
-        {entries
-          .filter((entry) => entry.category === category)
-          .map((entry) => (
-            <option key={entry.id} value={entry.name}>
-              {split && entry.name === chosen
-                ? `${entry.name} · newer wording from Prompts`
-                : entry.name}
-            </option>
-          ))}
-      </Select>
-    </Field>
   );
 }

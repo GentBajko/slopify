@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import type { Prompt } from "@/api";
 import { plural } from "@/lib/format";
 import { ImagePrompts } from "@/play/image-prompts";
+import { withConfig } from "@/project/change-setting";
 
 // Which image prompts the project's images come from and how many each makes (its Number),
 // with Play's own control. The images themselves are planned again when the change is saved
@@ -34,7 +35,7 @@ export function EditImagePrompts({
         prompts={images}
         picked={config.imagePrompts}
         problem={problem}
-        onPick={(next) => onChange({ ...edit, config: { ...config, imagePrompts: next } })}
+        onPick={(next) => onChange(withConfig(edit, { imagePrompts: next }))}
       />
       <Outcome edit={edit} saved={saved} prompts={images} problem={problem} />
     </section>

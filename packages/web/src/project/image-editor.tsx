@@ -5,6 +5,7 @@ import type { StagedFile } from "@/api";
 import { Button } from "@/components/kit/button";
 import { HelpLine, Textarea } from "@/components/kit/field";
 import { helpScope, InfoTip } from "@/components/kit/info-tip";
+import { withContent } from "@/project/change-setting";
 import { ImagePreview } from "./image-preview.js";
 import { ImageFieldset, type RemovedImage, removeImage, restoreImage } from "./image-removal.js";
 import { setPrompt } from "./revision-form-state.js";
@@ -227,13 +228,11 @@ export function ImageEditor({
                 type="button"
                 disabled={index === 0}
                 onClick={() =>
-                  emit({
-                    ...edit,
-                    content: {
-                      ...content,
+                  emit(
+                    withContent(edit, {
                       imageOrder: moveImage(content.imageOrder, index, -1),
-                    },
-                  })
+                    }),
+                  )
                 }
               >
                 Move image {index + 1} earlier
@@ -242,13 +241,11 @@ export function ImageEditor({
                 type="button"
                 disabled={index === content.imageOrder.length - 1}
                 onClick={() =>
-                  emit({
-                    ...edit,
-                    content: {
-                      ...content,
+                  emit(
+                    withContent(edit, {
                       imageOrder: moveImage(content.imageOrder, index, 1),
-                    },
-                  })
+                    }),
+                  )
                 }
               >
                 Move image {index + 1} later

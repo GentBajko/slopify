@@ -16,6 +16,7 @@ import { Callout } from "@/components/kit/callout";
 import { Field, Select } from "@/components/kit/field";
 import { Fold } from "@/components/kit/fold";
 import { useToast } from "@/components/kit/toast";
+import { withConfig } from "@/project/change-setting";
 import { reapplyEdit } from "./draft-merge.js";
 import { KeywordFactsRefresh } from "./keyword-facts-refresh.js";
 import { RawPromptField } from "./raw-prompt-field.js";
@@ -144,10 +145,9 @@ export function RevisionPrompts({
               }))}
               onChange={(name, value) =>
                 onChange(
-                  editOfForm({
-                    ...edit,
-                    config: { ...edit.config, values: { ...edit.config.values, [name]: value } },
-                  }),
+                  editOfForm(
+                    withConfig(edit, { values: { ...edit.config.values, [name]: value } }),
+                  ),
                 )
               }
             />

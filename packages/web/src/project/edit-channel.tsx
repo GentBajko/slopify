@@ -6,6 +6,7 @@ import { useApp } from "@/app-context";
 import { channelsQuery, defaultChannelId } from "@/channels/api";
 import { Field, Select } from "@/components/kit/field";
 import { Switch } from "@/components/kit/switch";
+import { withConfig } from "@/project/change-setting";
 
 // The project's channel and "Use the channel's brand kit", as Play's Channel row sets them.
 // Saving a change takes the channel's cast as it is now and applies its brand kit again
@@ -56,9 +57,7 @@ export function EditChannel({
       >
         <Select
           value={current}
-          onChange={(event) =>
-            onChange({ ...edit, config: { ...config, channelId: event.target.value } })
-          }
+          onChange={(event) => onChange(withConfig(edit, { channelId: event.target.value }))}
         >
           {channels.data === undefined ? <option value={current}>Loading channels…</option> : null}
           {(channels.data ?? []).map((one) => (

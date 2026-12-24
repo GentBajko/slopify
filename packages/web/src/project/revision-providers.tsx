@@ -29,6 +29,7 @@ import { OptionPicker } from "@/play/pickers";
 import { PronunciationGlossary } from "@/play/pronunciation-glossary";
 import { ServiceGroup } from "@/play/service-group";
 import { ThinkingPicker } from "@/play/thinking";
+import { withConfig } from "@/project/change-setting";
 import { SpeakersEditor } from "@/voices/speakers-editor";
 import { changeSource } from "./revision-form-state.js";
 
@@ -250,14 +251,12 @@ export function RevisionProviders({
           modelField="llm.model"
           serviceProblem={undefined}
           modelProblem={undefined}
-          onService={(provider) =>
-            onChange({ ...edit, config: { ...config, llm: { provider, model: "" } } })
-          }
-          onModel={(model) => onChange({ ...edit, config: { ...config, llm: { ...llm, model } } })}
+          onService={(provider) => onChange(withConfig(edit, { llm: { provider, model: "" } }))}
+          onModel={(model) => onChange(withConfig(edit, { llm: { ...llm, model } }))}
         >
           <ThinkingPicker
             choice={llm}
-            onChange={(choice) => onChange({ ...edit, config: { ...config, llm: choice } })}
+            onChange={(choice) => onChange(withConfig(edit, { llm: choice }))}
           />
         </ServiceGroup>
       ) : null}
@@ -286,14 +285,9 @@ export function RevisionProviders({
                 onLeave: () => onChange(changeSource(edit, "audio", "off")),
               }}
               onService={(provider) =>
-                onChange({
-                  ...edit,
-                  config: { ...config, audio: { ...audio, provider, model: "", voice: "" } },
-                })
+                onChange(withConfig(edit, { audio: { ...audio, provider, model: "", voice: "" } }))
               }
-              onModel={(model) =>
-                onChange({ ...edit, config: { ...config, audio: { ...audio, model } } })
-              }
+              onModel={(model) => onChange(withConfig(edit, { audio: { ...audio, model } }))}
             >
               <OptionPicker
                 label={config.voices === undefined ? "Voice" : "Intro and outro voice"}
@@ -308,9 +302,7 @@ export function RevisionProviders({
                       ]
                     : voiceOptions
                 }
-                onPick={(voice) =>
-                  onChange({ ...edit, config: { ...config, audio: { ...audio, voice } } })
-                }
+                onPick={(voice) => onChange(withConfig(edit, { audio: { ...audio, voice } }))}
               />
               {config.voices === undefined ? null : (
                 <p className="sl-fields__wide m-0 text-small text-ink-2">
@@ -322,7 +314,7 @@ export function RevisionProviders({
           )}
           <ChunkingControl
             value={config.chunking ?? { mode: "whole" }}
-            onPick={(chunking) => onChange({ ...edit, config: { ...config, chunking } })}
+            onPick={(chunking) => onChange(withConfig(edit, { chunking }))}
           />
           <PronunciationGlossary
             shared={shared}
@@ -333,10 +325,7 @@ export function RevisionProviders({
               audio: { ...audio, usePronunciationGlossary: true },
             })}
             onChange={(usePronunciationGlossary) =>
-              onChange({
-                ...edit,
-                config: { ...config, audio: { ...audio, usePronunciationGlossary } },
-              })
+              onChange(withConfig(edit, { audio: { ...audio, usePronunciationGlossary } }))
             }
           />
           <NarrationAliasesToggle {...aliases} />
@@ -347,17 +336,15 @@ export function RevisionProviders({
             onChange={({ describeFigures, skipCode }) => {
               // Stored only when on, so turning it off again plans what the project had.
               const { describeFigures: _on, skipCode: _code, ...rest } = audio;
-              onChange({
-                ...edit,
-                config: {
-                  ...config,
+              onChange(
+                withConfig(edit, {
                   audio: {
                     ...rest,
                     ...(describeFigures ? { describeFigures } : {}),
                     ...(describeFigures && skipCode ? { skipCode } : {}),
                   },
-                },
-              });
+                }),
+              );
             }}
           />
           <section aria-label="Speakers" className="col-span-full border-t border-line pt-3">
@@ -400,19 +387,15 @@ export function RevisionProviders({
                 }
               : undefined
           }
-          onService={(provider) =>
-            onChange({ ...edit, config: { ...config, images: { provider, model: "" } } })
-          }
-          onModel={(model) =>
-            onChange({ ...edit, config: { ...config, images: { ...images, model } } })
-          }
+          onService={(provider) => onChange(withConfig(edit, { images: { provider, model: "" } }))}
+          onModel={(model) => onChange(withConfig(edit, { images: { ...images, model } }))}
         >
           <ThinkingPicker
             field="images.thinking"
             label="Effort"
             tip="play.images.effort"
             choice={images}
-            onChange={(choice) => onChange({ ...edit, config: { ...config, images: choice } })}
+            onChange={(choice) => onChange(withConfig(edit, { images: choice }))}
           />
         </ServiceGroup>
       ) : null}

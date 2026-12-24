@@ -6,6 +6,7 @@ import type { ShortPick } from "@app/slices/shorts/pick.js";
 import { type ReactElement, useId } from "react";
 import { Checkbox } from "@/components/kit/field";
 import { plural } from "@/lib/format";
+import { withContent } from "@/project/change-setting";
 
 // The finished shorts (their render ready and in use), in number order.
 export function finishedClips(
@@ -56,7 +57,7 @@ export function KeepShorts({
       const short = keptOf(clip, sentences);
       return short === undefined ? [] : [short];
     });
-    onChange({ ...edit, content: { ...edit.content, shortsKeep: keep } });
+    onChange(withContent(edit, { shortsKeep: keep }));
   };
   const over = kept.size > count;
   const fresh = Math.max(0, count - kept.size);

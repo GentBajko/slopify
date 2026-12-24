@@ -2,6 +2,7 @@ import type { StageKind } from "@app/kernel/pipeline.js";
 import type { StageSource } from "@app/slices/admission/model.js";
 import { render } from "@app/slices/admission/substitute.js";
 import type { RevisionEdit, RevisionView } from "@app/slices/revisions/model.js";
+import { withContent } from "@/project/change-setting";
 import { subtitlesFor } from "@/subtitles/config";
 export function formOfRevision(view: RevisionView): RevisionEdit {
   return {
@@ -82,8 +83,7 @@ export function changeSource(
   };
 }
 export function setPrompt(edit: RevisionEdit, key: string, raw: string): RevisionEdit {
-  return editOfForm({
-    ...edit,
-    content: { ...edit.content, promptTemplates: { ...edit.content.promptTemplates, [key]: raw } },
-  });
+  return editOfForm(
+    withContent(edit, { promptTemplates: { ...edit.content.promptTemplates, [key]: raw } }),
+  );
 }

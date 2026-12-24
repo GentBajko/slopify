@@ -7,6 +7,7 @@ import { z } from "zod";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { ThumbnailCountPicker } from "@/play/thumbnail-count";
+import { withContent } from "@/project/change-setting";
 import { promptsQuery } from "@/queries";
 import { CaptionEditor } from "./caption-editor.js";
 import { EditImagePrompts } from "./edit-image-prompts.js";
@@ -348,9 +349,7 @@ export function RevisionContentEditors({
             ) : null}
             <Button
               type="button"
-              onClick={() =>
-                emit({ ...edit, content: { ...edit.content, subtitleCues: undefined } })
-              }
+              onClick={() => emit(withContent(edit, { subtitleCues: undefined }))}
             >
               Discard caption edits
             </Button>
