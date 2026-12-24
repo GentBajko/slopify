@@ -17,6 +17,7 @@ import { outputPath } from "../../src/slices/storage/layout.js";
 import { stagedFiles } from "../../src/slices/storage/repo.js";
 import { outputSchema } from "../../src/slices/storage/schema.js";
 import { resolveFfmpeg } from "../../src/slices/video/ffmpeg.js";
+import "../../src/slices/video/small-frames.fake.js";
 
 export async function draftRequest<T>(
   app: Boot,

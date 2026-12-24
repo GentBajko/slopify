@@ -18,6 +18,7 @@ import { admitInitialRevision } from "./runtime-admission.js";
 import { materializeAdmittedWork } from "./runtime-materialize.js";
 import { runRevisionInvocation } from "./runtime-run.js";
 import { executionStages, invocationReady } from "./runtime-store.js";
+import "../video/small-frames.fake.js";
 
 const model = {
   name: "Test",

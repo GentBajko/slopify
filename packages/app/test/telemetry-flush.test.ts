@@ -10,6 +10,7 @@ import { readVersion } from "../src/kernel/version.js";
 import { boot } from "../src/main.js";
 import type { RunDraft } from "../src/slices/admission/model.js";
 import { resolveFfmpeg } from "../src/slices/video/ffmpeg.js";
+import "../src/slices/video/small-frames.fake.js";
 
 // The whole point of the fake: the app under test posts to a real socket over real HTTP,
 // and what arrives there is asserted as the collector would see it.

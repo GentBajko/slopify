@@ -10,6 +10,7 @@ import { probeDurationMs, resolveFfmpeg } from "../video/ffmpeg.js";
 import { bundledSampleAssets } from "./narration.js";
 import { ffmpegStylePreview } from "./render.js";
 import { normalizeStylePreview } from "./settings.js";
+import "../video/small-frames.fake.js";
 
 // One real render with this machine's ffmpeg: captions burned in, a transition, the Look and a
 // chapter card, on the bundled sample's images and narration. Skipped where there is no ffmpeg.

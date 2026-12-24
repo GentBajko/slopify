@@ -9,6 +9,7 @@ import { ensureDirs, layout } from "../../src/kernel/paths.js";
 import { stageKinds } from "../../src/kernel/pipeline.js";
 import { type RunConfig, sourceOf } from "../../src/slices/admission/model.js";
 import { resolveFfmpeg } from "../../src/slices/video/ffmpeg.js";
+import "../../src/slices/video/small-frames.fake.js";
 
 const ffmpeg = resolveFfmpeg(process.env, ffmpegStatic);
 export const projectId = "legacy-project";

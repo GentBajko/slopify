@@ -17,17 +17,12 @@ import {
   type VideoSource,
 } from "./edit-list.js";
 import { chapterCardSeconds, endScreenSeconds } from "./edit-settings.js";
+import { frameSizes } from "./frame-size.js";
 import { hasLook } from "./look.js";
 import { motionFor } from "./motion.js";
 import { withTransitions } from "./transitions.js";
 
-// 30 fps, 1920×1080 for 16:9 and 1080×1920 for 9:16.
 export const fps = 30;
-const frames: Readonly<Record<Format, { width: number; height: number }>> = {
-  "16:9": { width: 1920, height: 1080 },
-  "9:16": { width: 1080, height: 1920 },
-  "1:1": { width: 1080, height: 1080 },
-};
 
 // A zoom shot zooms linearly and centred between 100% and 100% + the project's zoom
 // percent; a pan holds 100% + its percent while it travels. The ends are formatted into an ffmpeg
@@ -155,7 +150,7 @@ export function planRender(input: PlanInput): RenderPlan {
       `The video needs at least one image, but there are none. Check ${editSettings.images}, then Try again.`,
     );
   }
-  const frame = frames[input.format];
+  const frame = frameSizes[input.format];
   const bed = input.body === undefined ? undefined : input.bed;
   const timeline = input.body === undefined ? [] : audioTimeline({ ...input, body: input.body });
   const audio = bed === undefined ? timeline : withTail(timeline, bed.tailSeconds);

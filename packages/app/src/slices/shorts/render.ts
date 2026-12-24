@@ -14,6 +14,7 @@ import {
 } from "../video/edit-list.js";
 import type { RenderMachine } from "../video/encoding.js";
 import { runFfmpeg } from "../video/ffmpeg.js";
+import { frameSizes } from "../video/frame-size.js";
 import { motionFor } from "../video/motion.js";
 import { type FigureShot, figureFrames, fps } from "../video/plan.js";
 import { renderSlideshow } from "../video/slideshow.js";
@@ -25,7 +26,7 @@ import { fasterWords, shortCaptionsAss } from "./captions.js";
 // images play as the video's slideshow does, with the project's motion, and the join burns
 // the captions in through the same `ass` filter and font folder the video's captions use.
 
-export const shortFrame = { width: 1080, height: 1920 } as const;
+export const shortFrame = frameSizes["9:16"];
 const sampleRate = 44100;
 const channelLayout = "stereo";
 

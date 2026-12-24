@@ -20,6 +20,7 @@ import { currentRevisionId } from "../src/slices/revisions/repo.js";
 import { getRevisionView } from "../src/slices/revisions/view.js";
 import { insertVoice } from "../src/slices/settings/repo.js";
 import { resolveFfmpeg } from "../src/slices/video/ffmpeg.js";
+import "../src/slices/video/small-frames.fake.js";
 
 export function deferred<T>(): {
   readonly promise: Promise<T>;

@@ -10,6 +10,7 @@ import type { TransitionKind } from "./edit-settings.js";
 import { probeDurationMs, resolveFfmpeg } from "./ffmpeg.js";
 import { type PlanEdit, type PlanInput, planRender } from "./plan.js";
 import { renderSlideshow } from "./slideshow.js";
+import "./small-frames.fake.js";
 
 // The edit settings rendered for real with the bundled ffmpeg, on stills and tones it makes
 // itself: transitions keep the video exactly as long as its sound, the Look changes the
@@ -167,7 +168,7 @@ describe("the Look", () => {
     const pixels = (at: number) =>
       execFileSync(bin, [
         ...["-hide_banner", "-loglevel", "error", "-i", output],
-        ...["-vf", `select=eq(n\\,${String(at)}),crop=64:64:900:500`, "-frames:v", "1"],
+        ...["-vf", `select=eq(n\\,${String(at)}),crop=64:64:140:80`, "-frames:v", "1"],
         ...["-pix_fmt", "gray", "-f", "rawvideo", "-"],
       ]);
     const [a, b] = [pixels(10), pixels(11)];
@@ -204,7 +205,7 @@ describe("the Look", () => {
         return gray.filter((value) => value > 40).length;
       };
       expect(lit(plain)).toBe(0);
-      expect(lit(output)).toBeGreaterThan(200);
+      expect(lit(output)).toBeGreaterThan(20);
       expect(frameCount(output)).toBe(60);
     },
     60_000,

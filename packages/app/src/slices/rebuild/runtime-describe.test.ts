@@ -172,7 +172,7 @@ it("draws a card for each described block when they are shown on screen", async 
     ]);
     for (const row of cards) {
       const bytes = readFileSync(outputPath(h.deps.paths, h.projectId, row.output.path));
-      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1920, 1080]);
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([320, 180]);
     }
     // The export waits for the cards and changes with them.
     const plan = executionPlan(h.deps, h.view(), bigCatalogue);

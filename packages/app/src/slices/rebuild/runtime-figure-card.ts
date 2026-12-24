@@ -10,6 +10,7 @@ import type { PreparedOutput } from "../revisions/publication-model.js";
 import { allocateAsset, discardPreparedAssets, sealAsset } from "../storage/assets.js";
 import { projectDir } from "../storage/layout.js";
 import { defaultCardStyle, renderCard } from "../video/figure-card.js";
+import { frameSizes } from "../video/frame-size.js";
 import type { LocalExecutionDeps } from "./runtime-local.js";
 import { articlePicture } from "./runtime-pictures.js";
 import { executionView } from "./runtime-plan.js";
@@ -30,8 +31,6 @@ const values = z.object({
   color: z.string().nullable(),
   language: z.string(),
 });
-
-const frames = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
 
 export async function executeFigureCard(
   deps: LocalExecutionDeps,
@@ -63,7 +62,7 @@ export async function executeFigureCard(
     for (const [at, format] of card.formats.entries()) {
       const target = pending[at];
       if (target === undefined) continue;
-      const [width, height] = frames[format];
+      const { width, height } = frameSizes[format];
       await renderCard(
         {
           bin: deps.ffmpeg,

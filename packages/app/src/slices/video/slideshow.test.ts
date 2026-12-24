@@ -22,6 +22,7 @@ import { resolveFfmpeg } from "./ffmpeg.js";
 import type { PlanInput } from "./plan.js";
 import { planRender } from "./plan.js";
 import { burnParts, renderSlideshow } from "./slideshow.js";
+import "./small-frames.fake.js";
 
 // The disk the clip cache sees, so a test can give it room whatever the machine has left.
 vi.mock("node:fs", async (importOriginal) => {
@@ -179,7 +180,7 @@ describe("renderSlideshow", () => {
     }
   }, 30_000);
 
-  // Real ffmpeg: a square project renders a 1080x1080 video.
+  // Real ffmpeg: a square project renders a square video.
   it("renders a square video for a 1:1 project", async () => {
     const scratch = mkdtempSync(join(tmpdir(), "slopify-slideshow-"));
     try {
@@ -203,7 +204,7 @@ describe("renderSlideshow", () => {
       });
       // ffmpeg -i with no output exits 1 and prints the streams on stderr.
       const probe = spawnSync(bin, ["-hide_banner", "-i", output]).stderr.toString();
-      expect(probe).toMatch(/Video: .* 1080x1080/);
+      expect(probe).toMatch(/Video: .* 180x180/);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -375,7 +376,7 @@ describe("renderSlideshow with burned-in captions", () => {
           ...plan({ imageSeconds: 1, images, body: undefined, output }),
           burnSubtitles: true,
           cwd: scratch,
-          portraits: [{ path: "portrait-0.ppm", x: 0, y: 0, size: 240 }],
+          portraits: [{ path: "portrait-0.ppm", x: 0, y: 0, size: 40 }],
           scratch,
           cache: join(scratch, ".render-cache", "p1"),
           jobs: 2,
@@ -391,15 +392,15 @@ describe("renderSlideshow with burned-in captions", () => {
           ...["-hide_banner", "-loglevel", "error", "-i", output],
           ...[
             "-vf",
-            `select=eq(n\\,${String(frame)}),crop=200:200:${String(x)}:20,scale=1:1:flags=area`,
+            `select=eq(n\\,${String(frame)}),crop=32:32:${String(x)}:4,scale=1:1:flags=area`,
           ],
           ...["-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
         ]);
         return gray[0] ?? Number.NaN;
       };
       for (const frame of [0, 29, 30, 59]) {
-        expect(patch(frame, 20)).toBeGreaterThan(200);
-        expect(patch(frame, 1000)).toBeLessThan(150);
+        expect(patch(frame, 4)).toBeGreaterThan(200);
+        expect(patch(frame, 160)).toBeLessThan(150);
       }
       // The same portrait in a file of another date is the same clip.
       const first = kept(scratch).map((path) => [path, statSync(path).ino]);

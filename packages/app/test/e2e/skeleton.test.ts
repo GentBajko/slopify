@@ -10,6 +10,7 @@ import { boot } from "../../src/main.js";
 import type { RunDraft } from "../../src/slices/admission/model.js";
 import { outputPath } from "../../src/slices/storage/layout.js";
 import { resolveFfmpeg } from "../../src/slices/video/ffmpeg.js";
+import "../../src/slices/video/small-frames.fake.js";
 
 const ffmpeg = resolveFfmpeg(process.env, ffmpegStatic);
 const bodySeconds = 2;

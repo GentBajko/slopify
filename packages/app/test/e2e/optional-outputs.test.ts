@@ -9,6 +9,7 @@ import type { ProjectSummary, RunDraft, Stage } from "../../src/slices/admission
 import { outputPath } from "../../src/slices/storage/layout.js";
 import type { Output } from "../../src/slices/storage/model.js";
 import { resolveFfmpeg } from "../../src/slices/video/ffmpeg.js";
+import "../../src/slices/video/small-frames.fake.js";
 
 const ffmpeg = resolveFfmpeg(process.env, ffmpegStatic);
 const running: Boot[] = [];

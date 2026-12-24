@@ -21,6 +21,7 @@ import {
   projectBodySchema,
   request,
 } from "./editable-projects.http.js";
+import "../../src/slices/video/small-frames.fake.js";
 
 const ffmpeg = resolveFfmpeg(process.env, ffmpegStatic);
 const running: Boot[] = [];
