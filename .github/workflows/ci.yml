@@ -61,7 +61,12 @@ jobs:
       - run: npm ci
       - run: npm run build
       # Verify the package can be launched both through npx and a global npm install.
+      # On the runner's work drive: its installs unpack tens of thousands of files, and the
+      # default temp folder is on the slower system drive.
       - run: node packages/app/scripts/install-smoke.mjs
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       # Only what differs on Windows: the native FFmpeg binary and fonts, boot (paths, lock,
       # port), CLI discovery and process spawning, file and folder handling, and one full native
       # run. Platform-neutral pipeline logic is covered by the Linux job.
