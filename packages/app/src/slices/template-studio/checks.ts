@@ -53,7 +53,14 @@ export interface FreeCheckInput {
     // The active schedules' runs a month.
     readonly runs?: number;
     // Paused schedules: nothing a month now, `high` a month once resumed.
-    readonly paused?: { readonly schedules: number; readonly runs?: number; readonly high: number };
+    // What `high` leaves out is counted in `unknown`, with why a run has no price in `problem`.
+    readonly paused?: {
+      readonly schedules: number;
+      readonly runs?: number;
+      readonly high: number;
+      readonly unknown?: number;
+      readonly problem?: string | null;
+    };
   } | null;
   // The voices saved in Settings → Voices, which Play's voice list offers. Absent: only that a
   // voice is chosen is checked.
@@ -371,15 +378,20 @@ function monthlyCostCheck(input: FreeCheckInput): Check {
       fix: { label: "See its runs in Schedule", href: studioHref(input.templateId, "schedule") },
     };
   const paused = cost.paused?.schedules ?? 0;
-  const resumed = `up to about $${(cost.paused?.high ?? 0).toFixed(2)} a month when resumed`;
+  const resumed = `${(cost.paused?.unknown ?? 0) === 0 ? "up to about" : "at least"} $${(cost.paused?.high ?? 0).toFixed(2)} a month when resumed`;
+  // Not one paused run has a price: said as not known, never as $0.00.
+  const why = cost.paused?.problem ?? null;
+  const unknowable = why !== null && cost.paused?.high === 0;
   const many = (n: number) => `${String(n)} paused ${n === 1 ? "schedule" : "schedules"}`;
   const activeCost = `Its schedules cost ${cost.unknown === 0 ? "up to about" : "at least"} $${cost.high.toFixed(2)} a month`;
-  const sentence =
-    paused === 0
-      ? `${activeCost}.`
-      : cost.high === 0 && (cost.runs ?? 0) === 0
-        ? `${many(paused)} ${paused === 1 ? "uses" : "use"} this template: ${paused === 1 ? "it costs" : "they cost"} nothing while paused, and ${resumed}.`
-        : `${activeCost}; ${many(paused)} would add ${resumed}.`;
+  const onlyPaused = cost.high === 0 && (cost.runs ?? 0) === 0;
+  const free = `${many(paused)} ${paused === 1 ? "uses" : "use"} this template: ${paused === 1 ? "it costs" : "they cost"} nothing while paused, and`;
+  const costs = onlyPaused
+    ? `${free} ${unknowable ? `what ${paused === 1 ? "it costs" : "they cost"} when resumed isn't known` : resumed}.`
+    : unknowable
+      ? `${activeCost}; what ${many(paused)} would add when resumed isn't known.`
+      : `${activeCost}; ${many(paused)} would add ${resumed}.`;
+  const sentence = paused === 0 ? `${activeCost}.` : why === null ? costs : `${costs} ${why}`;
   return {
     id: "monthly-cost",
     ok: true,

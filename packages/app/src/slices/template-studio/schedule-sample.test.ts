@@ -107,7 +107,7 @@ describe("monthlyCost", () => {
       unknown: 0,
       unpriced: [],
       problem: null,
-      paused: { schedules: 0, runs: 0, high: 0 },
+      paused: { schedules: 0, runs: 0, high: 0, unknown: 0, problem: null },
     });
     expect(runsPerMonth(schedule({}), now)).toBeCloseTo(8.7, 1);
   });
@@ -148,13 +148,31 @@ describe("monthlyCost", () => {
       unknown: 0,
       unpriced: [],
       problem: null,
-      paused: { schedules: 1, runs: 8.7, high: 4.35 },
+      paused: { schedules: 1, runs: 8.7, high: 4.35, unknown: 0, problem: null },
     });
+    // One whose run has no price is unknown, never free, and holds nothing up while paused.
     expect(monthlyCost([schedule({ status: "paused" })], new Map(), now)).toMatchObject({
       runs: 0,
       high: 0,
-      paused: { schedules: 1, runs: 8.7, high: 0 },
+      problem: null,
+      paused: {
+        schedules: 1,
+        runs: 8.7,
+        high: 0,
+        unknown: 1,
+        problem:
+          "The cost of the runs of Weekdays isn't worked out yet: it is, with the free samples.",
+      },
     });
+  });
+
+  it("counts a paused schedule's steps with no price", () => {
+    const cost = monthlyCost(
+      [schedule({ status: "paused" })],
+      new Map([["s1", { high: 0.5, unknown: 2 }]]),
+      now,
+    );
+    expect(cost?.paused).toMatchObject({ high: 4.35, unknown: 2, problem: null });
   });
 
   it("names each step with no price once, across the schedules", () => {

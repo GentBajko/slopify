@@ -78,7 +78,13 @@ export const scheduleSampleSchema = z
         unpriced: z.array(z.string()).readonly(),
         problem: z.string().nullable(),
         paused: z
-          .object({ schedules: z.number(), runs: z.number(), high: z.number() })
+          .object({
+            schedules: z.number(),
+            runs: z.number(),
+            high: z.number(),
+            unknown: z.number(),
+            problem: z.string().nullable(),
+          })
           .strict()
           .readonly(),
       })

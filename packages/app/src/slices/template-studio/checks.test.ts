@@ -385,6 +385,33 @@ describe("freeChecks", () => {
       );
     });
 
+    it("never says a paused schedule is free when its runs have no price", () => {
+      const problem = "The runs of Weekdays couldn't be priced: No voice is chosen.";
+      const cost = (high: number, paused: object) =>
+        check(
+          {
+            monthlyCost: {
+              high,
+              unknown: 0,
+              paused: { schedules: 1, high: 0, unknown: 1, problem: null, ...paused },
+            },
+          },
+          "monthly-cost",
+        );
+      expect(cost(0, { problem })).toEqual({
+        id: "monthly-cost",
+        ok: true,
+        sentence: `1 paused schedule uses this template: it costs nothing while paused, and what it costs when resumed isn't known. ${problem}`,
+      });
+      expect(cost(3, { problem })?.sentence).toBe(
+        `Its schedules cost up to about $3.00 a month; what 1 paused schedule would add when resumed isn't known. ${problem}`,
+      );
+      // Some steps priced and some not: the figure is the least it costs.
+      expect(cost(0, { high: 4.35 })?.sentence).toBe(
+        "1 paused schedule uses this template: it costs nothing while paused, and at least $4.35 a month when resumed.",
+      );
+    });
+
     it("names a paused schedule as paused where its release times are missing", () => {
       expect(
         check(

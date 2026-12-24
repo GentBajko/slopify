@@ -838,7 +838,7 @@ it("lists a paused schedule's runs marked paused, and what it costs once resumed
           unknown: 0,
           unpriced: [],
           problem: null,
-          paused: { schedules: 1, runs: 8.7, high: 4.35 },
+          paused: { schedules: 1, runs: 8.7, high: 4.35, unknown: 0, problem: null },
         },
       },
     }),
@@ -851,6 +851,31 @@ it("lists a paused schedule's runs marked paused, and what it costs once resumed
       "1 paused schedule uses this template: nothing runs while it is paused. Resumed, about $4.35 a month at most, for about 9 runs.",
     ),
   ).not.toBeNull();
+});
+
+it("says a paused schedule's cost isn't known instead of $0.00", async () => {
+  const problem = "The runs of Weekdays couldn't be priced: No voice is chosen.";
+  open("schedule", {
+    [`GET /api/template-studio/${templateId}`]: jsonAnswer({
+      ...view,
+      schedule: {
+        runs: view.schedule.runs.map((run) => ({ ...run, paused: true })),
+        cost: {
+          ...view.schedule.cost,
+          runs: 0,
+          high: 0,
+          paused: { schedules: 1, runs: 8.7, high: 0, unknown: 1, problem },
+        },
+      },
+    }),
+  });
+  const section = await screen.findByRole("region", { name: "Schedule settings" });
+  expect(
+    await within(section).findByText(
+      `1 paused schedule uses this template: nothing runs while it is paused. What it costs once resumed isn't known. ${problem}`,
+    ),
+  ).not.toBeNull();
+  expect(section.textContent).not.toContain("$0.00");
 });
 
 it("starts a new schedule with this template picked", async () => {
@@ -888,7 +913,7 @@ it("names the steps a scheduled run has no price for, and says the cost is the l
           unknown: 2,
           unpriced: ["Narration descriptions", "Delivery cue overhead"],
           problem: null,
-          paused: { schedules: 0, runs: 0, high: 0 },
+          paused: { schedules: 0, runs: 0, high: 0, unknown: 0, problem: null },
         },
       },
     }),
@@ -1131,7 +1156,7 @@ it("asks for the free samples by itself when only the schedule's cost is still t
           unpriced: [],
           problem:
             "The cost of the runs of Weekdays isn't worked out yet: it is, with the free samples.",
-          paused: { schedules: 0, runs: 0, high: 0 },
+          paused: { schedules: 0, runs: 0, high: 0, unknown: 0, problem: null },
         },
       },
     }),

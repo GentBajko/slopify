@@ -81,38 +81,30 @@ export interface MonthlyCost {
   // Why a schedule's run couldn't be priced, when one couldn't.
   readonly problem: string | null;
   // The paused schedules that use the template, and what they would cost a month resumed (at
-  // the high estimate; 0 while their runs aren't priced).
-  readonly paused: { readonly schedules: number; readonly runs: number; readonly high: number };
+  // the high estimate). `unknown` and `problem` say what `high` leaves out, as they do above.
+  readonly paused: {
+    readonly schedules: number;
+    readonly runs: number;
+    readonly high: number;
+    readonly unknown: number;
+    readonly problem: string | null;
+  };
 }
 
-export function monthlyCost(
+// The runs a month of some schedules and what they cost, with what couldn't be priced.
+function monthOf(
   schedules: readonly ScheduleSummary[],
   prices: ReadonlyMap<string, RunPrice>,
   now: Date,
-): MonthlyCost | null {
-  const active = schedules.filter((schedule) => schedule.status === "active");
-  const stopped = schedules.filter((schedule) => schedule.status === "paused");
-  if (active.length === 0 && stopped.length === 0) return null;
-  let pausedRuns = 0;
-  let pausedHigh = 0;
-  for (const schedule of stopped) {
-    const perMonth = runsPerMonth(schedule, now, true);
-    pausedRuns += perMonth;
-    const price = prices.get(schedule.id);
-    if (price !== undefined && typeof price !== "string") pausedHigh += price.high * perMonth;
-  }
-  const paused = {
-    schedules: stopped.length,
-    runs: Math.round(pausedRuns * 10) / 10,
-    high: Math.round(pausedHigh * 100) / 100,
-  };
+  asResumed: boolean,
+) {
   let runs = 0;
   let high = 0;
   let unknown = 0;
   const unpriced = new Set<string>();
   let problem: string | null = null;
-  for (const schedule of active) {
-    const perMonth = runsPerMonth(schedule, now);
+  for (const schedule of schedules) {
+    const perMonth = runsPerMonth(schedule, now, asResumed);
     runs += perMonth;
     const price = prices.get(schedule.id);
     if (price === undefined || typeof price === "string") {
@@ -133,6 +125,20 @@ export function monthlyCost(
     unknown,
     unpriced: [...unpriced],
     problem,
-    paused,
+  };
+}
+
+export function monthlyCost(
+  schedules: readonly ScheduleSummary[],
+  prices: ReadonlyMap<string, RunPrice>,
+  now: Date,
+): MonthlyCost | null {
+  const active = schedules.filter((schedule) => schedule.status === "active");
+  const stopped = schedules.filter((schedule) => schedule.status === "paused");
+  if (active.length === 0 && stopped.length === 0) return null;
+  const { runs, high, unknown, problem } = monthOf(stopped, prices, now, true);
+  return {
+    ...monthOf(active, prices, now, false),
+    paused: { schedules: stopped.length, runs, high, unknown, problem },
   };
 }

@@ -82,17 +82,26 @@ function costWords(cost: Cost): string {
         ? ` ${plural(cost.unknown, "step has", "steps have")} no known price and ${cost.unknown === 1 ? "isn't" : "aren't"} counted.`
         : ` Not counted, with no known price: ${listOf(cost.unpriced)}.`;
   // "About $4.35 a month at most", or with steps left out, "At least $6.08 a month".
-  const sum = (high: number) =>
-    cost.unknown === 0 ? `about ${usd(high)} a month at most` : `at least ${usd(high)} a month`;
-  const active = `${capitalised(sum(cost.high))}, for ${runsWord(cost.runs)}.`;
+  const sum = ({ high, unknown }: { readonly high: number; readonly unknown: number }) =>
+    unknown === 0 ? `about ${usd(high)} a month at most` : `at least ${usd(high)} a month`;
+  const active = `${capitalised(sum(cost))}, for ${runsWord(cost.runs)}.`;
   const { paused } = cost;
   if (paused.schedules === 0) return `${active}${unpriced}`;
-  const resumed = `${sum(paused.high)}, for ${runsWord(paused.runs)}`;
+  const one = paused.schedules === 1;
+  const many = one ? "1 paused schedule" : `${String(paused.schedules)} paused schedules`;
+  const resumed = `${sum(paused)}, for ${runsWord(paused.runs)}`;
+  // Not one paused run has a price: said as not known, never as $0.00.
+  const unknowable = paused.problem !== null && paused.high === 0;
+  const why = paused.problem === null ? "" : ` ${paused.problem}`;
   if (cost.runs === 0)
-    return `${
-      paused.schedules === 1
-        ? `1 paused schedule uses this template: nothing runs while it is paused. Resumed, ${resumed}.`
-        : `${String(paused.schedules)} paused schedules use this template: nothing runs while they are paused. Resumed, ${resumed}.`
-    }${unpriced}`;
-  return `${active} ${paused.schedules === 1 ? "1 paused schedule" : `${String(paused.schedules)} paused schedules`} would add ${resumed}, once resumed.${unpriced}`;
+    return `${many} ${one ? "uses" : "use"} this template: nothing runs while ${one ? "it is" : "they are"} paused. ${
+      unknowable
+        ? `What ${one ? "it costs" : "they cost"} once resumed isn't known.`
+        : `Resumed, ${resumed}.`
+    }${why}${unpriced}`;
+  return `${active} ${
+    unknowable
+      ? `What ${many} would add once resumed isn't known.`
+      : `${many} would add ${resumed}, once resumed.`
+  }${why}${unpriced}`;
 }

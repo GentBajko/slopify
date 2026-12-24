@@ -84,7 +84,7 @@ export const view: StudioView = {
       unknown: 0,
       unpriced: [],
       problem: null,
-      paused: { schedules: 0, runs: 0, high: 0 },
+      paused: { schedules: 0, runs: 0, high: 0, unknown: 0, problem: null },
     },
   },
   paid: {
