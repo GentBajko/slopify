@@ -4,6 +4,7 @@ import { transact } from "../../kernel/db/tx.js";
 import { internalError } from "../../kernel/errors.js";
 import { editSettings } from "../../kernel/ports/settings-places.js";
 import { derive } from "../../kernel/runner/graph.js";
+import { dollars } from "../../kernel/words.js";
 import { pendingAdmitted } from "../admission/admitted-work.js";
 import { projectExists, projectPaused, stagesOf } from "../admission/repo.js";
 import { startRun } from "../admission/start.js";
@@ -16,13 +17,14 @@ import { previewRebuild, type RebuildDeps, startRebuild } from "../rebuild/servi
 import { saveRevision } from "../revisions/mutations.js";
 import { currentRevisionId } from "../revisions/repo.js";
 import { getRevisionView } from "../revisions/view.js";
+import { exceedsAcknowledged, unpricedSteps } from "./accept-price.js";
 import { budgetRoom, budgetWords, fitsBudget } from "./budget.js";
 import { sampleEdit } from "./edit.js";
 import { removeHiddenProject } from "./hidden.js";
 import { continueJobAsSave, type SampleJob } from "./jobs.js";
 import { resolveSampleRun, totals } from "./quote.js";
 import { sampleOf, sampleVersions, setSampleVersion, upsertSample } from "./repo.js";
-import { exceedsAcknowledged, type UnknownAcks } from "./save.js";
+import type { UnknownAcks } from "./save.js";
 import { sampleDocument } from "./scope.js";
 import { defaultSampleTopic } from "./service.js";
 
@@ -42,8 +44,6 @@ export interface PaidSampleDeps {
   readonly pollMs?: number | undefined;
 }
 
-const money = (value: number) => `$${value.toFixed(2)}`;
-
 // Why a sample of about `high` (with `unknown` steps unpriced) waits instead of starting, or
 // undefined when it may start.
 export function holdReason(
@@ -55,9 +55,9 @@ export function holdReason(
   cost: { readonly high: number; readonly unknown: number; readonly usesPlan: boolean },
 ): string | undefined {
   if (exceedsAcknowledged(cost.high, job.ackHigh))
-    return `Waiting: this sample now costs about ${money(cost.high)}, more than the ${money(job.ackHigh)} you saw. Press Make sample (${money(cost.high)}) to make it.`;
+    return `Waiting: this sample now costs about ${dollars(cost.high)}, more than the ${dollars(job.ackHigh)} you saw. Press Make sample (${dollars(cost.high)}) to make it.`;
   if (cost.unknown > 0 && !deps.acks.accepted(job.templateId, job.templateVersion))
-    return `Waiting: ${String(cost.unknown)} ${cost.unknown === 1 ? "step of this sample has" : "steps of this sample have"} no known price. Press Make sample to accept that and make it.`;
+    return `Waiting: ${unpricedSteps(cost.unknown)} Press Make sample to accept that and make it.`;
   const room = budgetRoom(deps.db, deps.now, deps.timeZone);
   // Tomorrow brings a new budget, never the plan setting.
   if (!fitsBudget(room, cost.high, cost.usesPlan))

@@ -8,12 +8,12 @@ import { openExternalReview } from "../reviews/external-repo.js";
 import { externalReviewByFingerprint } from "../reviews/external-rows.js";
 import { reviewStages } from "../reviews/model.js";
 import { nextAttempt, reviewOutcome } from "../reviews/outcome.js";
-import { latestVerdict, reviewedSameFile, saveVerdict } from "../reviews/repo.js";
+import { latestVerdict, reviewedSameFile } from "../reviews/repo.js";
 import type { RevisionDeps } from "../revisions/model.js";
+import { recordVerdict } from "./review-verdict.js";
 import type { ExportExecutionDeps } from "./runtime-export.js";
 import { exportSnapshot } from "./runtime-export-inputs.js";
 import { lateValuesOf } from "./runtime-keywords.js";
-import { publishResult } from "./runtime-publication.js";
 import { reviewMaterial } from "./runtime-review.js";
 import { pieceAlreadyDone, type WorkPiece } from "./work-records.js";
 
@@ -92,43 +92,16 @@ export async function executeAgentReviewRecipe(
   const outcome = autoPassed
     ? "auto-passed"
     : reviewOutcome({ passed: verdict.passed, mode, attempt, retries });
-  const saved = saveVerdict(deps.db, {
-    id: deps.ids.next(),
-    projectId,
-    revisionId: context.work.revisionId,
+  await recordVerdict(deps, context, piece, {
     itemKey,
     stage,
     itemFingerprint: known.itemFingerprint,
-    reviewFingerprint: piece.fingerprint,
     passed: verdict.passed,
     reasons: verdict.reasons,
     outcome,
     attempt,
-    action: null,
-    actionAt: null,
-    redoState: outcome === "redo" ? "pending" : null,
-    redoError: null,
     answeredBy: autoPassed ? "nobody" : (known.answeredBy ?? "agent"),
-    actionBy: null,
-    createdAt: deps.clock.now().toISOString(),
   });
-  await publishResult(deps, context, piece, [], {
-    verdictId: saved.id,
-    passed: saved.passed,
-    reasons: saved.reasons,
-    outcome: saved.outcome,
-    attempt: saved.attempt,
-  });
-  if (saved.outcome === "flagged")
-    context.emit({
-      type: "review.flagged",
-      projectId,
-      verdictId: saved.id,
-      stage: saved.stage,
-      itemKey: saved.itemKey,
-      ...(saved.reasons[0] === undefined ? {} : { reason: saved.reasons[0] }),
-      ...(saved.answeredBy === "agent" ? { byAgent: true } : {}),
-    });
   return "done";
 }
 

@@ -36,9 +36,11 @@ import { List, ListRow } from "@/components/kit/list-row";
 import { Lightbox, MediaFrame, MediaGrid } from "@/components/kit/media";
 import { SectionHead } from "@/components/kit/section-head";
 import { Segmented, Switch } from "@/components/kit/switch";
+import { copyWithStatus } from "@/lib/clipboard";
+import { plural } from "@/lib/format";
 import { OpenFolder } from "@/project/open-folder";
+import { useReadOnlySample } from "@/project/read-only";
 import { projectReleasesKey } from "@/project/release-times";
-import { useSampleProject } from "@/project/youtube-sample";
 import { keys } from "@/queries";
 import { readPostPacks, socialPacksKey } from "@/social/api";
 import { PostFillButton, PostPanel } from "@/social/post-panel";
@@ -124,7 +126,7 @@ export function PrepareUploadDrawer({
   const packKey = ["studio", "pack", projectId];
   const pack = useQuery({ queryKey: packKey, queryFn: () => readUploadPack(api, projectId) });
   // The bundled samples read only: their pack is shown and copied, nothing is saved or filled.
-  const readOnly = useSampleProject(projectId);
+  const readOnly = useReadOnlySample(projectId);
   const [chosen, setChosen] = useState("video");
   const [status, setStatus] = useState<{ text: string; tone: StatusTone } | undefined>();
   // The other sites this project posts to (`slices/social`). A project that posts nowhere, or a
@@ -228,18 +230,7 @@ export function PrepareUploadDrawer({
       }),
   });
   const copy = (text: string, what: string) => {
-    if (!navigator.clipboard) {
-      setStatus({ text: `Couldn't copy the ${what}. Select the text and copy it.`, tone: "error" });
-      return;
-    }
-    void navigator.clipboard.writeText(text).then(
-      () => setStatus({ text: `Copied the ${what}.`, tone: "success" }),
-      () =>
-        setStatus({
-          text: `Couldn't copy the ${what}. Select the text and copy it.`,
-          tone: "error",
-        }),
-    );
+    void copyWithStatus(text, what).then(setStatus);
   };
   return (
     <Drawer
@@ -797,7 +788,7 @@ function Steps({
           <SectionHead
             as="h3"
             kicker="Thumbnails · A/B Testing"
-            title={`${String(item.thumbnails.length)} ${item.thumbnails.length === 1 ? "thumbnail" : "thumbnails"}`}
+            title={`${plural(item.thumbnails.length, "thumbnail")}`}
             className="mb-3"
           />
           <MediaGrid label="Thumbnails to upload" density="compact">

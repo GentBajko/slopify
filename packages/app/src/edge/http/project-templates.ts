@@ -7,6 +7,7 @@ import {
   createTemplateFromProject,
   templateFromProjectSchema,
 } from "../../slices/project-templates/from-project.js";
+import { templateGone } from "../../slices/project-templates/gone.js";
 import type { TemplateResult } from "../../slices/project-templates/model.js";
 import { makeNextChapter, nextChapterSchema } from "../../slices/project-templates/next-chapter.js";
 import {
@@ -47,7 +48,7 @@ function refused(c: Context, result: Extract<TemplateResult<never>, { ok: false 
         : result.reason === "missing-prompt"
           ? "A prompt or intro/outro entry this template uses was deleted. Choose another in the template, then save again."
           : result.reason === "not-found"
-            ? "This template no longer exists; it may have been deleted. Go to Templates to see your templates."
+            ? templateGone
             : result.reason === "conflict"
               ? "This template or its project changed while you were editing. Reload the page to see the latest, then make your change again."
               : "Some template settings are not valid, for example an image you supplied yourself. Check the template's settings and try again.",

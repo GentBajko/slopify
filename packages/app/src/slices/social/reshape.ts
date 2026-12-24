@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -9,8 +8,11 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
+import { errorText } from "../../kernel/errors.js";
+import { sha256 } from "../../kernel/hash.js";
 import type { Log } from "../../kernel/log.js";
 import type { Paths } from "../../kernel/paths.js";
+import { serialQueue } from "../../kernel/serial.js";
 import { coverCrop } from "../designs/frames.js";
 import { pictureSize } from "../designs/picture-size.js";
 import type { RenderRun } from "../video/ffmpeg.js";
@@ -80,12 +82,7 @@ export interface Reshaper {
 }
 
 export function createReshaper(deps: ReshapeDeps): Reshaper {
-  let queue: Promise<unknown> = Promise.resolve();
-  const oneAtATime = <T>(work: () => Promise<T>): Promise<T> => {
-    const next = queue.then(work, work);
-    queue = next.catch(() => undefined);
-    return next;
-  };
+  const oneAtATime = serialQueue();
   return {
     picture: (projectId, source, shape, signal) =>
       oneAtATime(async (): Promise<Reshaped> => {
@@ -96,10 +93,9 @@ export function createReshaper(deps: ReshapeDeps): Reshaper {
             sentence:
               "The picture isn't on disk any more. Close Copy for YouTube Studio and open it again; if it is still missing, make the project's images again.",
           };
-        const key = createHash("sha256")
-          .update(JSON.stringify([reshapeVersion, source, stat.size, stat.mtimeMs, shape]))
-          .digest("hex")
-          .slice(0, 32);
+        const key = sha256(
+          JSON.stringify([reshapeVersion, source, stat.size, stat.mtimeMs, shape]),
+        ).slice(0, 32);
         const dir = socialDir(deps.paths, projectId);
         const target = join(dir, `${key}.jpg`);
         if (existsSync(target)) return { ok: true, path: target };
@@ -124,7 +120,7 @@ export function createReshaper(deps: ReshapeDeps): Reshaper {
         } catch (error) {
           deps.log.write("warn", "social.reshape", {
             projectId,
-            detail: error instanceof Error ? error.message : String(error),
+            detail: errorText(error),
           });
           return {
             ok: false,

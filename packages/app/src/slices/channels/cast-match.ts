@@ -1,3 +1,4 @@
+import { escapeRegExp } from "../../kernel/words.js";
 import type { CastSnapshot } from "./model.js";
 
 // Which cast members a text mentions: a member's name or one of its aliases as a whole word,
@@ -32,8 +33,4 @@ function mentionAt(text: string, term: string): number | undefined {
   );
   const match = pattern.exec(text);
   return match === null ? undefined : match.index;
-}
-
-function escapeRegExp(word: string): string {
-  return word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

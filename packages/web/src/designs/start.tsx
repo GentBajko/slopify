@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactElement, useRef, useState } from "react";
@@ -44,7 +45,7 @@ export function useDesignStarts(options: { readonly projectId?: string } = {}): 
     try {
       await work();
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error));
+      setProblem(errorText(error));
     } finally {
       setBusy(false);
     }

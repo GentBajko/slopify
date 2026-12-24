@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import { readSetting, writeSetting } from "../settings/repo.js";
 import { zonedTimes } from "./plan.js";
 import { leadHoursDefault, leadHoursMax, type PostingPlan } from "./plan-model.js";
@@ -44,16 +44,20 @@ export function writeLeadHours(db: DatabaseSync, hours: number): void {
   writeSetting(db, leadKey, String(hours));
 }
 
+function releaseOf(row: Record<string, SQLOutputValue>): Release {
+  return {
+    short: Number(row.short),
+    at: String(row.release_at),
+    line: row.line === null ? null : String(row.line),
+    by: row.by === "person" ? "person" : "plan",
+  };
+}
+
 export function releasesOf(db: DatabaseSync, projectId: string): readonly Release[] {
   return db
     .prepare("SELECT short, release_at, line, by FROM releases WHERE project_id=? ORDER BY short")
     .all(projectId)
-    .map((row) => ({
-      short: Number(row.short),
-      at: String(row.release_at),
-      line: row.line === null ? null : String(row.line),
-      by: row.by === "person" ? ("person" as const) : ("plan" as const),
-    }));
+    .map(releaseOf);
 }
 
 export function allReleases(
@@ -66,10 +70,7 @@ export function allReleases(
     .all()
     .map((row) => ({
       projectId: String(row.project_id),
-      short: Number(row.short),
-      at: String(row.release_at),
-      line: row.line === null ? null : String(row.line),
-      by: row.by === "person" ? ("person" as const) : ("plan" as const),
+      ...releaseOf(row),
     }));
 }
 

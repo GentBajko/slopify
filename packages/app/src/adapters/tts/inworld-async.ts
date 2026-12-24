@@ -1,13 +1,11 @@
 import { z } from "zod";
 import type { Clock } from "../../kernel/clock.js";
 import { internalError } from "../../kernel/errors.js";
-import { redact } from "../../kernel/log.js";
 import { providerError } from "../../kernel/ports/model.js";
 import { editSettings } from "../../kernel/ports/settings-places.js";
 import type { TtsRequest } from "../../kernel/ports/tts.js";
-import { httpFailure, noAudio, providerSaid, unreadable, voiceFix } from "../explain.js";
-import { accessField } from "../model-access.js";
-import { retryAfter } from "../retry-after.js";
+import { httpFailure, noAudio, providerSaid, voiceFix } from "../explain.js";
+import { inworldFailure, unreadableInworld, withoutKey } from "./inworld-failure.js";
 
 interface AsyncDeps {
   readonly fetch: typeof globalThis.fetch;
@@ -70,7 +68,7 @@ export async function* inworldAsync(
     request.signal.throwIfAborted();
     await check(response, key, request.voiceId);
     const parsed = operationSchema.safeParse(await response.json().catch(() => null));
-    if (!parsed.success || (expected && parsed.data.name !== expected)) throw unreadableAnswer();
+    if (!parsed.success || (expected && parsed.data.name !== expected)) throw unreadableInworld();
     const operation = parsed.data;
     expected = operation.name;
     request.continuation?.write(operation.name);
@@ -90,7 +88,7 @@ export async function* inworldAsync(
                   : code === 14
                     ? "dropped"
                     : "other",
-          message: streamFailure(code, clean(message ?? "", key), request.voiceId),
+          message: streamFailure(code, withoutKey(message ?? "", key), request.voiceId),
         });
       }
       if (!operation.response) throw providerError({ kind: "other", message: noAudio("Inworld") });
@@ -113,7 +111,7 @@ async function* download(
   signal: AbortSignal,
 ): AsyncGenerator<Uint8Array, void> {
   const url = URL.parse(uri);
-  if (url?.protocol !== "https:" || url.username || url.password) throw unreadableAnswer();
+  if (url?.protocol !== "https:" || url.username || url.password) throw unreadableInworld();
   // This is a signed storage URL, not an Inworld API endpoint. Never forward Basic auth.
   let response: Response;
   try {
@@ -147,33 +145,7 @@ async function* download(
   if (!heard) throw providerError({ kind: "other", message: noAudio("Inworld") });
 }
 async function check(response: Response, key: string, voiceId: string): Promise<void> {
-  if (response.ok) return;
-  const detail = clean(await response.text().catch(() => ""), key);
-  const retryAfterMs = retryAfter(response.headers.get("retry-after"));
-  throw providerError({
-    ...accessField(response.status, detail),
-    kind:
-      response.status === 401 || response.status === 403
-        ? "auth"
-        : response.status === 429
-          ? "rate_limit"
-          : response.status === 400 || response.status === 404
-            ? "unsupported"
-            : response.status >= 500
-              ? "dropped"
-              : "other",
-    message: httpFailure({
-      provider: "Inworld",
-      status: response.status,
-      detail: detail || response.statusText,
-      subject: `narration request for voice "${voiceId}"`,
-      fix: voiceFix(voiceId),
-    }),
-    ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-  });
-}
-function clean(message: string, key: string): string {
-  return redact(message.replaceAll(key, "[redacted]"));
+  if (!response.ok) throw await inworldFailure(response, key, voiceId);
 }
 // Signed query parameters must not become a persisted error or log entry, so the link is
 // never quoted.
@@ -182,9 +154,6 @@ function downloadFailed(status: string): Error {
     kind: "other",
     message: `Inworld made the narration, but Slopify could not download it${status}. Check your internet connection, then use Try again.`,
   });
-}
-function unreadableAnswer(): Error {
-  return providerError({ kind: "other", message: unreadable("Inworld") });
 }
 
 // Inworld's streamed and async errors carry a gRPC code instead of an HTTP status.

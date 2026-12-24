@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { ProjectListing } from "@app/slices/admission/model.js";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useState } from "react";
@@ -57,7 +58,7 @@ export async function restoreProjects(
     } else notify(`Restored ${projectsWord(answer.restored.length)}.`, "success");
   } catch (error) {
     notify(
-      `The projects weren't restored: ${error instanceof Error ? error.message : String(error)} Restore them in Settings → Trash.`,
+      `The projects weren't restored: ${errorText(error)} Restore them in Settings → Trash.`,
       "error",
       openTrash,
     );

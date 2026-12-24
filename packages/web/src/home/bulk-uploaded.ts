@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { ProjectListing } from "@app/slices/admission/model.js";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApp } from "@/app-context";
@@ -25,7 +26,7 @@ export async function eachOf(
       await run(project);
       done.push(project);
     } catch (error) {
-      failed.push({ project, reason: error instanceof Error ? error.message : String(error) });
+      failed.push({ project, reason: errorText(error) });
     }
   }
   return { done, failed };

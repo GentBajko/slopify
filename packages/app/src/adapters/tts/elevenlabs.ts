@@ -1,17 +1,10 @@
 import { z } from "zod";
-import { redact } from "../../kernel/log.js";
 import type { ModelInfo } from "../../kernel/ports/model.js";
 import { providerError } from "../../kernel/ports/model.js";
 import type { TtsAudio, TtsPort, TtsRequest } from "../../kernel/ports/tts.js";
-import { httpFailure, noAudio, refreshList, unreadable, voiceFix } from "../explain.js";
-import {
-  failureText,
-  httpProviderError,
-  kindOfStatus,
-  requireKey,
-  safeJson,
-} from "../http-failure.js";
-import { modelAccessOf } from "../model-access.js";
+import { noAudio, refreshList } from "../explain.js";
+import { failureText, readAnswer, requireKey, safeJson } from "../http-failure.js";
+import { voiceFailure } from "./voice-failure.js";
 import { elevenLabsLanguages, lookUp } from "./voice-languages.js";
 
 // The HTTP gateway adapter for ElevenLabs: the platform's own `fetch` and nothing else. The
@@ -85,14 +78,8 @@ export function elevenLabsTts(deps: ElevenLabsDeps): TtsPort {
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) throw await failure(response, undefined, refreshList);
-      const parsed = modelList.safeParse(safeJson(await response.text()));
-      if (!parsed.success) {
-        throw providerError({
-          kind: "other",
-          message: unreadable("ElevenLabs"),
-        });
-      }
-      return parsed.data
+      const listed = readAnswer(modelList, await response.text(), "ElevenLabs");
+      return listed
         .filter((model) => model.can_do_text_to_speech === true)
         .map((model) => ({ id: model.model_id, name: model.name || model.model_id }));
     },
@@ -139,32 +126,6 @@ function keyOf(deps: ElevenLabsDeps): string {
   return requireKey(deps.key(), "ElevenLabs");
 }
 
-async function failure(response: Response, voiceId?: string, next?: string): Promise<Error> {
-  const text = await failureText(response);
-  // The provider's own words, through the redactor - an error body may quote the key back.
-  const message = redact(detailOf(text) || response.statusText);
-  return httpProviderError(
-    response,
-    kindOfStatus(response.status),
-    // A rejected voice ID has to be named, and it is the one part of the
-    // request the user chose. It is not secret, unlike everything else on the wire.
-    httpFailure({
-      provider: "ElevenLabs",
-      status: response.status,
-      detail: message,
-      next,
-      ...(voiceId === undefined
-        ? {}
-        : {
-            subject: `narration request for voice "${voiceId}"`,
-            fix: voiceFix(voiceId),
-          }),
-    }),
-    undefined,
-    modelAccessOf(response.status, text),
-  );
-}
-
 function detailOf(text: string): string {
   const parsed = errorBody.safeParse(safeJson(text));
   if (!parsed.success) {
@@ -177,4 +138,9 @@ function detailOf(text: string): string {
   // Both halves are kept: the status is the machine-readable reason
   // (`max_character_limit_exceeded`, `voice_not_found`) and the message is the sentence.
   return [detail.status, detail.message].filter((part) => part !== undefined).join(": ");
+}
+
+async function failure(response: Response, voiceId?: string, next?: string): Promise<Error> {
+  const body = await failureText(response);
+  return voiceFailure(response, "ElevenLabs", { body, detail: detailOf(body), voiceId, next });
 }

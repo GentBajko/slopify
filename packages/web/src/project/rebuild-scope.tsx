@@ -5,6 +5,12 @@ import { workName } from "./rebuild-work-names.js";
 // The rebuild in four plain lines, before any detail: what is made again (and charged), what
 // that then rebuilds on this computer (combining narration, rendering the video), what stays
 // exactly as it is, and that a failure keeps the current version.
+// The preview's work keys, by what the rebuild does with each.
+export function workOf(preview: RebuildPreview) {
+  return (disposition: RebuildPreview["work"][number]["disposition"]): readonly string[] =>
+    preview.work.filter((work) => work.disposition === disposition).map((work) => work.key);
+}
+
 export function RebuildScope({
   preview,
   label,
@@ -12,8 +18,7 @@ export function RebuildScope({
   readonly preview: RebuildPreview;
   readonly label: (key: string) => string;
 }): ReactElement {
-  const of = (disposition: RebuildPreview["work"][number]["disposition"]) =>
-    preview.work.filter((work) => work.disposition === disposition).map((work) => work.key);
+  const of = workOf(preview);
   const made = of("generate");
   const local = of("local");
   const kept = of("reuse");

@@ -11,12 +11,13 @@ import {
   statfs,
   utimes,
 } from "node:fs/promises";
-import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, parse, relative, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { errorText, hasErrnoCode } from "../../kernel/errors.js";
 import type { FilesLayout, Paths } from "../../kernel/paths.js";
-import { repoint } from "../../kernel/paths.js";
+import { isInside, repoint } from "../../kernel/paths.js";
+import { byteSize } from "../../kernel/words.js";
 import { deleteSetting, readSetting, writeSetting } from "../settings/repo.js";
 import type { BusyProject } from "./backup-export.js";
 import { backupsFolderName, renderCacheFolder } from "./layout.js";
@@ -244,7 +245,7 @@ export function createFilesService(deps: FilesDeps): FilesService {
       return {
         ok: false,
         status: 400,
-        detail: `There isn't enough free space for your files in ${target}: they need ${formatBytes(needed)} and the disk has ${formatBytes(available)} free. Free up space there, or choose a folder on another disk with Choose another folder.`,
+        detail: `There isn't enough free space for your files in ${target}: they need ${byteSize(needed)} and the disk has ${byteSize(available)} free. Free up space there, or choose a folder on another disk with Choose another folder.`,
       };
     }
     writeSetting(deps.db, filesMoveKey, JSON.stringify({ target, from }));
@@ -577,7 +578,7 @@ export async function targetProblem(
   const target = resolve(requested);
   if (systemFolder(target, platform, deps.home))
     return `${target} is a system or shared folder. Choose a folder of your own, for example one inside your Documents or Videos folder.`;
-  if (within(deps.paths.dataDir, target))
+  if (isInside(deps.paths.dataDir, target))
     return `${target} is inside Slopify's data folder (${deps.paths.dataDir}), which holds its database and settings. Choose a folder outside it.`;
   if (from.kind === "root" && samePath(from.root, target))
     return `Your files are already in ${target}.`;
@@ -589,7 +590,7 @@ export async function targetProblem(
     [deps.paths.backups, next.backups],
     [deps.paths.projects, target],
   ] as const)
-    if (within(mine, theirs) || (theirs !== target && within(theirs, mine)))
+    if (isInside(mine, theirs) || (theirs !== target && isInside(theirs, mine)))
       return `${target} overlaps the folder your files are in now (${mine}), so copying would copy the folder into itself. Choose a separate folder.`;
   if (!resuming)
     for (const folder of [next.projects, next.backups])
@@ -619,10 +620,10 @@ function systemFolder(path: string, platform: NodeJS.Platform, home: string | un
     const env = process.env;
     return [env.SystemRoot, env.ProgramFiles, env["ProgramFiles(x86)"], env.ProgramData]
       .filter((dir): dir is string => dir !== undefined && dir !== "")
-      .some((dir) => within(dir, path));
+      .some((dir) => isInside(dir, path));
   }
   if (unixShared.includes(path) || (home !== undefined && samePath(home, path))) return true;
-  return unixSystem.some((dir) => within(dir, path));
+  return unixSystem.some((dir) => isInside(dir, path));
 }
 
 function nearestExisting(path: string): string {
@@ -649,23 +650,6 @@ function busyDetail(projects: readonly BusyProject[]): string {
   return `Slopify can't move your files while projects are being made (${named}${more}): their files are still being written. Wait for them to finish, or pause them on their project page, then press the button again.`;
 }
 
-function within(root: string, path: string): boolean {
-  const r = relative(root, path);
-  return r === "" || (r !== ".." && !r.startsWith(`..${sep}`) && !isAbsolute(r));
-}
-
 function samePath(a: string, b: string): boolean {
   return relative(resolve(a), resolve(b)) === "";
-}
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes)) return "unknown";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value >= 10 || unit === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[unit]}`;
 }

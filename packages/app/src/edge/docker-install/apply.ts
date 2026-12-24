@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { privateRead } from "../../host-cli/service.js";
 import { errorText, hasErrnoCode } from "../../kernel/errors.js";
+import { isInside } from "../../kernel/paths.js";
 import { type Container, type Engine, recoveryId } from "./engine.js";
 import {
   type Install,
@@ -30,7 +31,7 @@ import {
   writeState,
   writeText,
 } from "./state.js";
-import { contains, identity, privateTree, safePath, treeDigest } from "./tree.js";
+import { identity, privateTree, safePath, treeDigest } from "./tree.js";
 
 export interface ApplyOptions {
   readonly home: string;
@@ -162,7 +163,7 @@ async function locked(o: ApplyOptions, e: Engine, directory: string): Promise<Ap
   await safePath(projects, o.home, o.root, true);
   if (backups !== null) {
     await safePath(backups, o.home, o.root, true);
-    if (contains(projects, backups) || contains(backups, projects))
+    if (isInside(projects, backups) || isInside(backups, projects))
       throw new Error(
         `The Backups folder ${backups} and the project folder ${projects} are inside each other. Choose a separate project folder with --projects-dir <folder>.`,
       );
@@ -170,7 +171,7 @@ async function locked(o: ApplyOptions, e: Engine, directory: string): Promise<Ap
   if (
     source !== null &&
     source !== projects &&
-    (contains(source, projects) || contains(projects, source))
+    (isInside(source, projects) || isInside(projects, source))
   )
     throw new Error(
       `The new project folder ${projects} and the current one ${source} are inside each other. Choose a separate folder with --projects-dir <folder>.`,

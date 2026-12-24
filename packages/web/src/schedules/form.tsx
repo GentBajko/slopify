@@ -20,6 +20,7 @@ import { Callout } from "@/components/kit/callout";
 import { Field, HelpLine, Input, Select, Textarea } from "@/components/kit/field";
 import { helpScope } from "@/components/kit/info-tip";
 import { limitCount } from "@/lib/limit-count";
+import { browserZone } from "@/lib/zoned";
 import { keywordOrigins } from "@/play/admission";
 import { ModelPicker, ProviderPicker } from "@/play/pickers";
 import { providersQuery } from "@/queries";
@@ -95,9 +96,7 @@ export function ScheduleForm({
   const [days, setDays] = useState<readonly number[]>(
     editing?.cadence.kind === "weekly" ? editing.cadence.days : [1, 3, 5],
   );
-  const [timezone, setTimezone] = useState(
-    () => editing?.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"),
-  );
+  const [timezone, setTimezone] = useState(() => editing?.timezone ?? browserZone());
   const [missedPolicy, setMissedPolicy] = useState<"skip" | "run-once">(
     editing?.missedPolicy ?? "skip",
   );
@@ -533,7 +532,7 @@ function focusField(id: string): void {
   target.scrollIntoView?.({ block: "center", behavior: "smooth" });
 }
 
-const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+const localZone = browserZone();
 
 // A count as a sentence, "12 of 4,000 characters.": an over-limit count ends in its own stop.
 const sentence = (text: string): string => (text.endsWith(".") ? text : `${text}.`);

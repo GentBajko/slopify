@@ -1,10 +1,12 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { RebuildPreview, RebuildSelection } from "@app/slices/rebuild/model.js";
 import type { RevisionEdit, RevisionView } from "@app/slices/revisions/model.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { readProject } from "@/api";
 import { useApp } from "@/app-context";
-import { copyText } from "@/fixes/fix-actions";
+import { copyText } from "@/lib/clipboard";
+
 import { keys, quietOnReturn } from "@/queries";
 import { describeEdit, reapplyEdit } from "./draft-merge.js";
 import { type ButtonConsent, startsWithoutReview } from "./rebuild-consent.js";
@@ -113,7 +115,7 @@ export function useRevisionController(
     try {
       await action();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(errorText(failure));
     } finally {
       active.current = false;
       setPending(false);

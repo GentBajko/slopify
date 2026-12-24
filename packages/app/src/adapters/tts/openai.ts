@@ -1,17 +1,10 @@
 import { z } from "zod";
-import { redact } from "../../kernel/log.js";
 import type { ModelInfo } from "../../kernel/ports/model.js";
 import { providerError } from "../../kernel/ports/model.js";
 import type { TtsAudio, TtsPort, TtsRequest } from "../../kernel/ports/tts.js";
-import { httpFailure, noAudio, refreshList, unreadable, voiceFix } from "../explain.js";
-import {
-  failureText,
-  httpProviderError,
-  kindOfStatus,
-  requireKey,
-  safeJson,
-} from "../http-failure.js";
-import { modelAccessOf } from "../model-access.js";
+import { noAudio, refreshList } from "../explain.js";
+import { failureText, readAnswer, requireKey, safeJson } from "../http-failure.js";
+import { voiceFailure } from "./voice-failure.js";
 
 // The HTTP gateway adapter for OpenAI's speech endpoint. `fetch` and nothing else; the response
 // body is already the stream the port asks for.
@@ -57,14 +50,8 @@ export function openAiTts(deps: OpenAiTtsDeps): TtsPort {
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) throw await failure(response, undefined, refreshList);
-      const parsed = modelList.safeParse(safeJson(await response.text()));
-      if (!parsed.success) {
-        throw providerError({
-          kind: "other",
-          message: unreadable("OpenAI"),
-        });
-      }
-      return parsed.data.data
+      const listed = readAnswer(modelList, await response.text(), "OpenAI");
+      return listed.data
         .filter((model) => speechModel.test(model.id))
         .map((model) => ({ id: model.id, name: model.id }));
     },
@@ -106,31 +93,9 @@ function keyOf(deps: OpenAiTtsDeps): string {
 }
 
 async function failure(response: Response, voiceId?: string, next?: string): Promise<Error> {
-  const text = await failureText(response);
-  const parsed = errorBody.safeParse(safeJson(text));
-  // Verbatim, through the same redactor the wrapper uses: OpenAI's own 401 quotes the
-  // start of the key back at the caller.
-  const message = redact(
-    parsed.success ? parsed.data.error.message : text.trim() || response.statusText,
-  );
-  return httpProviderError(
-    response,
-    kindOfStatus(response.status),
-    // The voice ID is named, so a rejected voice reads differently from
-    // a rejected key.
-    httpFailure({
-      provider: "OpenAI",
-      status: response.status,
-      detail: message,
-      next,
-      ...(voiceId === undefined
-        ? {}
-        : {
-            subject: `narration request for voice "${voiceId}"`,
-            fix: voiceFix(voiceId),
-          }),
-    }),
-    undefined,
-    modelAccessOf(response.status, text),
-  );
+  const body = await failureText(response);
+  const parsed = errorBody.safeParse(safeJson(body));
+  // OpenAI's own 401 quotes the start of the key back at the caller: the detail is redacted.
+  const detail = parsed.success ? parsed.data.error.message : body.trim();
+  return voiceFailure(response, "OpenAI", { body, detail, voiceId, next });
 }

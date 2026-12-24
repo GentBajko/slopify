@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { CalendarEntry, CalendarItem, ReleaseCalendar } from "@app/slices/studio/calendar.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -12,6 +13,7 @@ import { SectionHead } from "@/components/kit/section-head";
 import { Status, type Tone } from "@/components/kit/status";
 import { useToast } from "@/components/kit/toast";
 import { ProjectThumb } from "@/home/project-thumb";
+import { plural } from "@/lib/format";
 import { browserZone, zoneDiffers, zonedFormat, zonedTime, zoneName } from "@/lib/zoned";
 import { uploadName } from "@/project/release-times";
 import { keys, projectsQuery } from "@/queries";
@@ -110,10 +112,7 @@ export function TimeEditor({
     try {
       save.mutate(scheduleInstant(value, zone));
     } catch (error) {
-      notify(
-        `The time wasn't changed: ${error instanceof Error ? error.message : String(error)}`,
-        "error",
-      );
+      notify(`The time wasn't changed: ${errorText(error)}`, "error");
     }
   };
   return (
@@ -313,7 +312,7 @@ export function Unscheduled({
     <section aria-label="Finished, no date yet" className="flex flex-col gap-2">
       <SectionHead
         title="Finished, no date yet"
-        meta={`${String(candidates.length)} ${candidates.length === 1 ? "video" : "videos"} · pick when each goes public`}
+        meta={`${plural(candidates.length, "video")} · pick when each goes public`}
         className="mb-0"
       />
       <List label="Finished, no date yet">

@@ -1,3 +1,4 @@
+import { copyText } from "../ui.js";
 // Typing a post into a site's rich text editor (X's and TikTok's Draft.js, LinkedIn's and
 // Bluesky's ProseMirror, Instagram's Lexical). Setting the DOM's text would leave the editor's
 // own state empty, so the text goes in the ways a person's would, each checked before the next
@@ -94,15 +95,6 @@ async function settled(
   }
 }
 
-async function clipboard(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function typeRich(
   element: HTMLElement,
   text: string,
@@ -132,7 +124,7 @@ export async function typeRich(
   } catch {
     element.replaceChildren();
   }
-  const copied = await (options.copy ?? clipboard)(text);
+  const copied = await (options.copy ?? copyText)(text);
   return {
     ok: false,
     copied,

@@ -15,7 +15,7 @@ import {
 import type { UseQueryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Api } from "@/api";
-import { refusable } from "@/http";
+import { jsonRequest, type Reply, replyOf } from "@/http";
 import { keys } from "@/queries";
 
 const summaryBody = z.object({ schedules: z.array(scheduleSummarySchema) });
@@ -31,25 +31,7 @@ const detailBody = z.object({
 });
 const root = (api: Api): string => `${api.origin}/api/schedules`;
 
-export type ScheduleReply<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly message: string; readonly reason: string };
-
-async function responseOf<T>(response: Response, schema: z.ZodType<T>): Promise<ScheduleReply<T>> {
-  const result = await refusable(response, schema);
-  if (result.ok) return result;
-  return {
-    ok: false,
-    message: result.refusal.message,
-    reason: result.refusal.reason ?? "invalid-request",
-  };
-}
-
-const json = (method: string, body: unknown): RequestInit => ({
-  method,
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify(body),
-});
+export type ScheduleReply<T> = Reply<T>;
 
 export const schedulesKey = ["schedules"] as const;
 
@@ -57,7 +39,7 @@ export function schedulesQuery(api: Api): UseQueryOptions<readonly ScheduleSumma
   return {
     queryKey: schedulesKey,
     queryFn: async () => {
-      const reply = await responseOf(await api.fetch(root(api)), summaryBody);
+      const reply = await replyOf(await api.fetch(root(api)), summaryBody);
       if (!reply.ok) throw new Error(reply.message);
       return reply.value.schedules;
     },
@@ -90,14 +72,14 @@ export async function readSchedule(
     readonly scores: TopicScores;
   }>
 > {
-  return responseOf(await api.fetch(`${root(api)}/${encodeURIComponent(id)}`), detailBody);
+  return replyOf(await api.fetch(`${root(api)}/${encodeURIComponent(id)}`), detailBody);
 }
 
 export async function createSchedule(
   api: Api,
   input: ScheduleCreate,
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(await api.fetch(root(api), json("POST", input)), scheduleSummarySchema);
+  return replyOf(await api.fetch(root(api), jsonRequest("POST", input)), scheduleSummarySchema);
 }
 
 export async function updateSchedule(
@@ -105,8 +87,8 @@ export async function updateSchedule(
   id: string,
   input: Omit<ScheduleUpdate, "id">,
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
-    await api.fetch(`${root(api)}/${encodeURIComponent(id)}`, json("PUT", input)),
+  return replyOf(
+    await api.fetch(`${root(api)}/${encodeURIComponent(id)}`, jsonRequest("PUT", input)),
     scheduleSummarySchema,
   );
 }
@@ -117,10 +99,10 @@ export async function scheduleAction(
   action: "pause" | "resume" | "cancel",
   baseVersion: number,
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
+  return replyOf(
     await api.fetch(
       `${root(api)}/${encodeURIComponent(id)}/${action}`,
-      json("POST", { baseVersion }),
+      jsonRequest("POST", { baseVersion }),
     ),
     scheduleSummarySchema,
   );
@@ -131,8 +113,11 @@ export async function deleteSchedule(
   id: string,
   baseVersion: number,
 ): Promise<ScheduleReply<{ readonly deleted: true }>> {
-  return responseOf(
-    await api.fetch(`${root(api)}/${encodeURIComponent(id)}`, json("DELETE", { baseVersion })),
+  return replyOf(
+    await api.fetch(
+      `${root(api)}/${encodeURIComponent(id)}`,
+      jsonRequest("DELETE", { baseVersion }),
+    ),
     z.object({ deleted: z.literal(true) }),
   );
 }
@@ -146,7 +131,7 @@ export async function readHeldTopics(
   api: Api,
   id: string,
 ): Promise<ScheduleReply<readonly HeldTopic[]>> {
-  const reply = await responseOf(
+  const reply = await replyOf(
     await api.fetch(`${root(api)}/${encodeURIComponent(id)}/topics/held`),
     heldBody,
   );
@@ -158,8 +143,8 @@ const topicPath = (api: Api, id: string, rest: string): string =>
 
 // Rescore: every queued and held topic scored again and put in score order.
 export async function rescoreTopics(api: Api, id: string): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
-    await api.fetch(topicPath(api, id, "score"), json("POST", {})),
+  return replyOf(
+    await api.fetch(topicPath(api, id, "score"), jsonRequest("POST", {})),
     scheduleSummarySchema,
   );
 }
@@ -168,8 +153,8 @@ export async function generateTopicsNow(
   api: Api,
   id: string,
 ): Promise<ScheduleReply<{ readonly started: true }>> {
-  return responseOf(
-    await api.fetch(topicPath(api, id, "generate"), json("POST", {})),
+  return replyOf(
+    await api.fetch(topicPath(api, id, "generate"), jsonRequest("POST", {})),
     z.object({ started: z.literal(true) }),
   );
 }
@@ -180,8 +165,8 @@ export async function prepareTopic(
   id: string,
   topic: string,
 ): Promise<ScheduleReply<{ readonly projectId: string; readonly title: string }>> {
-  return responseOf(
-    await api.fetch(topicPath(api, id, "prepare"), json("POST", { topic })),
+  return replyOf(
+    await api.fetch(topicPath(api, id, "prepare"), jsonRequest("POST", { topic })),
     z.object({ projectId: z.string(), title: z.string() }),
   );
 }
@@ -192,10 +177,10 @@ export async function approveHeldTopic(
   topicId: string,
   title?: string,
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
+  return replyOf(
     await api.fetch(
       topicPath(api, id, `held/${encodeURIComponent(topicId)}/approve`),
-      json("POST", title === undefined ? {} : { title }),
+      jsonRequest("POST", title === undefined ? {} : { title }),
     ),
     scheduleSummarySchema,
   );
@@ -205,8 +190,8 @@ export async function approveAllHeldTopics(
   api: Api,
   id: string,
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
-    await api.fetch(topicPath(api, id, "held/approve-all"), json("POST", {})),
+  return replyOf(
+    await api.fetch(topicPath(api, id, "held/approve-all"), jsonRequest("POST", {})),
     scheduleSummarySchema,
   );
 }
@@ -217,8 +202,8 @@ export async function approveHeldTopicsById(
   id: string,
   ids: readonly string[],
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
-    await api.fetch(topicPath(api, id, "held/approve"), json("POST", { ids })),
+  return replyOf(
+    await api.fetch(topicPath(api, id, "held/approve"), jsonRequest("POST", { ids })),
     scheduleSummarySchema,
   );
 }
@@ -229,8 +214,8 @@ export async function rejectHeldTopics(
   id: string,
   ids: readonly string[],
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
-    await api.fetch(topicPath(api, id, "held/reject"), json("POST", { ids })),
+  return replyOf(
+    await api.fetch(topicPath(api, id, "held/reject"), jsonRequest("POST", { ids })),
     scheduleSummarySchema,
   );
 }
@@ -241,10 +226,12 @@ export async function restoreHeldTopics(
   id: string,
   topics: readonly Pick<HeldTopic, "id" | "values">[],
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
+  return replyOf(
     await api.fetch(
       topicPath(api, id, "held/restore"),
-      json("POST", { topics: topics.map((topic) => ({ id: topic.id, values: topic.values })) }),
+      jsonRequest("POST", {
+        topics: topics.map((topic) => ({ id: topic.id, values: topic.values })),
+      }),
     ),
     scheduleSummarySchema,
   );
@@ -255,10 +242,10 @@ export async function rejectHeldTopic(
   id: string,
   topicId: string,
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
+  return replyOf(
     await api.fetch(
       topicPath(api, id, `held/${encodeURIComponent(topicId)}/reject`),
-      json("POST", {}),
+      jsonRequest("POST", {}),
     ),
     scheduleSummarySchema,
   );
@@ -272,10 +259,10 @@ export async function editHeldTopic(
   title: string,
   values?: Readonly<Record<string, string>>,
 ): Promise<ScheduleReply<HeldTopic>> {
-  return responseOf(
+  return replyOf(
     await api.fetch(
       topicPath(api, id, `held/${encodeURIComponent(topicId)}`),
-      json("PUT", values === undefined ? { title } : { title, values }),
+      jsonRequest("PUT", values === undefined ? { title } : { title, values }),
     ),
     heldTopicSchema,
   );
@@ -287,8 +274,8 @@ export async function moveTopic(
   id: string,
   input: { readonly baseVersion: number; readonly from: number; readonly to: number },
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
-    await api.fetch(topicPath(api, id, "move"), json("POST", input)),
+  return replyOf(
+    await api.fetch(topicPath(api, id, "move"), jsonRequest("POST", input)),
     scheduleSummarySchema,
   );
 }
@@ -300,8 +287,8 @@ export async function replaceTopics(
   id: string,
   input: { readonly baseVersion: number; readonly items: ScheduleSummary["items"] },
 ): Promise<ScheduleReply<ScheduleSummary>> {
-  return responseOf(
-    await api.fetch(`${root(api)}/${encodeURIComponent(id)}/topics`, json("PUT", input)),
+  return replyOf(
+    await api.fetch(`${root(api)}/${encodeURIComponent(id)}/topics`, jsonRequest("PUT", input)),
     scheduleSummarySchema,
   );
 }
@@ -316,8 +303,8 @@ export async function transferTopic(
     readonly position?: number;
   },
 ): Promise<ScheduleReply<{ readonly source: ScheduleSummary; readonly target: ScheduleSummary }>> {
-  return responseOf(
-    await api.fetch(topicPath(api, id, "transfer"), json("POST", input)),
+  return replyOf(
+    await api.fetch(topicPath(api, id, "transfer"), jsonRequest("POST", input)),
     z.object({ source: scheduleSummarySchema, target: scheduleSummarySchema }),
   );
 }
@@ -329,7 +316,7 @@ export function calendarQuery(api: Api, from: string, to: string): UseQueryOptio
     queryKey: [...calendarKey, from, to],
     queryFn: async () => {
       const query = new URLSearchParams({ from, to });
-      const reply = await responseOf(
+      const reply = await replyOf(
         await api.fetch(`${api.origin}/api/calendar?${query.toString()}`),
         calendarSchema,
       );

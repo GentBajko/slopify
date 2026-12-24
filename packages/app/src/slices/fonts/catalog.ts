@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isUnreachablePath } from "../../kernel/errors.js";
+import { sha256 } from "../../kernel/hash.js";
 import type { Paths } from "../../kernel/paths.js";
 import { editSettings } from "../../kernel/ports/settings-places.js";
 import { discoverSystemFonts } from "./discovery.js";
@@ -42,20 +42,7 @@ export async function resolveFont(paths: Paths, id: string): Promise<ResolvedFon
 // are drawn as designed; any other font is the font itself, which libass emboldens.
 export async function resolveBoldFont(paths: Paths, id: string): Promise<ResolvedFont> {
   if (id !== "default") return resolveFont(paths, id);
-  const bytes = await readFontFile(bundledBold);
-  const face = bytes === undefined ? undefined : readFontMetadata(bytes)?.[0];
-  if (face === undefined)
-    throw new Error("Slopify's bundled Barlow Bold font is missing or invalid. Reinstall Slopify.");
-  return {
-    id: "default",
-    name: face.name,
-    family: face.family,
-    source: "bundled",
-    path: bundledBold,
-    extension: ".ttf",
-    assName: face.assName,
-    faceIndex: 0,
-  };
+  return bundledFace(bundledBold, "Barlow Bold");
 }
 
 export function missingFont(): Error {
@@ -70,17 +57,21 @@ export function isMissingFont(error: unknown): boolean {
   return error instanceof Error && error.cause === "font-not-found";
 }
 
-async function bundledFont(): Promise<ResolvedFont> {
-  const bytes = await readFontFile(bundled);
+function bundledFont(): Promise<ResolvedFont> {
+  return bundledFace(bundled, "Barlow");
+}
+
+async function bundledFace(path: string, name: string): Promise<ResolvedFont> {
+  const bytes = await readFontFile(path);
   const face = bytes === undefined ? undefined : readFontMetadata(bytes)?.[0];
   if (face === undefined)
-    throw new Error("Slopify's bundled Barlow font is missing or invalid. Reinstall Slopify.");
+    throw new Error(`Slopify's bundled ${name} font is missing or invalid. Reinstall Slopify.`);
   return {
     id: "default",
     name: face.name,
     family: face.family,
     source: "bundled",
-    path: bundled,
+    path,
     extension: ".ttf",
     assName: face.assName,
     faceIndex: 0,
@@ -103,11 +94,7 @@ async function uploadedFonts(paths: Paths, wanted?: string): Promise<readonly Re
     if (id === undefined) continue;
     const path = join(root, name);
     const bytes = await readFontFile(path);
-    if (
-      bytes === undefined ||
-      `uploaded-${createHash("sha256").update(bytes).digest("hex")}` !== id
-    )
-      continue;
+    if (bytes === undefined || `uploaded-${sha256(bytes)}` !== id) continue;
     const face = readFontMetadata(bytes)?.[0];
     if (face === undefined || face.extension === ".ttc") continue;
     result.push({

@@ -11,6 +11,7 @@ import { estimateChecks } from "@/lib/model-checks";
 import { modelChoiceLabel, modelOptionLabel } from "@/lib/model-label";
 import { customModelFallback, listProviderModels, modelsKey, modelsQuery } from "@/lib/models";
 import { useCheckModels } from "@/lib/use-check-models";
+import { useNameFilter } from "@/lib/use-name-filter";
 import { cn } from "@/lib/utils";
 import { SettingsLink } from "@/routes/settings-back";
 import { type FieldProps, LabelledField } from "./pickers";
@@ -121,14 +122,16 @@ function ProviderModelPicker({
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
-  // A live list can run to hundreds of models; past a short list a filter box narrows the
-  // select to the names typed, keeping the picked model in it.
-  const [filter, setFilter] = useState("");
-  const words = filter.trim().toLowerCase();
-  const matches = (model: ModelInfo): boolean =>
-    `${model.name} ${model.id} ${model.group ?? ""}`.toLowerCase().includes(words);
-  const listed = words === "" ? all : all.filter((model) => model.id === value || matches(model));
-  const noMatch = words !== "" && !all.some(matches);
+  const {
+    filter,
+    setFilter,
+    shown: listed,
+    noMatch,
+  } = useNameFilter(
+    all,
+    (model) => `${model.name} ${model.id} ${model.group ?? ""}`,
+    (model) => model.id === value,
+  );
   const chosenView: ModelStandingView | undefined =
     standings !== undefined && value !== "" && Object.hasOwn(standings, value)
       ? standings[value]

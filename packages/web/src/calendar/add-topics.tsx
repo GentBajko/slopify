@@ -8,6 +8,7 @@ import { Dialog } from "@/components/kit/dialog";
 import { Field, Select, Textarea } from "@/components/kit/field";
 import { TextLink } from "@/components/kit/link";
 import { useToast } from "@/components/kit/toast";
+import { plural } from "@/lib/format";
 import { calendarKey, schedulesKey, updateSchedule } from "@/schedules/api";
 import { requestNewSchedule } from "@/schedules/new-from";
 
@@ -83,10 +84,7 @@ export function AddTopics({
         );
         return;
       }
-      notify(
-        `Added ${String(topics.length)} ${topics.length === 1 ? "topic" : "topics"} to ${schedule.name}.`,
-        "success",
-      );
+      notify(`Added ${plural(topics.length, "topic")} to ${schedule.name}.`, "success");
       setText("");
       setError(undefined);
       onOpenChange(false);
@@ -123,9 +121,7 @@ export function AddTopics({
                 else add.mutate(picked);
               }}
             >
-              {topics.length === 0
-                ? "Add topics"
-                : `Add ${String(topics.length)} ${topics.length === 1 ? "topic" : "topics"}`}
+              {topics.length === 0 ? "Add topics" : `Add ${plural(topics.length, "topic")}`}
             </Button>
           )}
         </>

@@ -5,6 +5,7 @@ import type { FieldError } from "@app/slices/admission/rules.js";
 import type { Entry } from "@app/slices/library/model.js";
 import type { ProviderFamily, ProviderStatus } from "@app/slices/settings/model.js";
 import { usesAnimation, type VideoEditSettings } from "@app/slices/video/edit-settings.js";
+import { articleFor } from "@/lib/format";
 import { type Blocker, fixOf, hintOf, readingRank } from "./admission";
 import { rowOf, type SetupRowId, setupRows } from "./setup-rows";
 import { type PlayFormState, shortsOn } from "./state";
@@ -154,8 +155,6 @@ const familyWords: Readonly<Record<ProviderFamily, string>> = {
   image: "image service",
 };
 
-const article = (word: string): string => (/^[aeiou]/i.test(word) ? "an" : "a");
-
 // The picked services that will not answer, as problems: "OpenAI has no key yet".
 export function readinessProblems(
   form: ProviderForm,
@@ -175,7 +174,7 @@ export function readinessProblems(
     const other = `or pick another ${familyWords[choice.family]}`;
     const [fix, how] =
       provider.readiness.kind === "keyed"
-        ? [`Add ${article(name)} ${name} key`, "add one in Settings"]
+        ? [`Add ${articleFor(name)} ${name} key`, "add one in Settings"]
         : provider.readiness.kind === "cli"
           ? [`Set up ${name}`, "set it up"]
           : ["Install a speech program", "install one"];
@@ -236,9 +235,6 @@ export function setupProblems({
   // The services and whether each answers; while unknown, nothing is said about them.
   readonly providers?: readonly ProviderStatus[];
 }): readonly SetupProblem[] {
-  const topicField = (field: string): boolean =>
-    (field === "title" && topics.length === 0) ||
-    topics.some((topic) => field === `values.${topic}`);
   // The server's own sentence is kept when it says something the form does not know ("That
   // article prompt was deleted."); for a rule the form checks too, the form's words.
   const placed = (error: FieldError): SetupProblem => {
@@ -247,7 +243,7 @@ export function setupProblems({
       !errors.some(
         (other) => other !== error && !refused.includes(other) && other.field === error.field,
       );
-    const row = topicField(error.field) ? "topic" : rowOf(error.field, llmRow);
+    const row = isTopicField(error.field, topics) ? "topic" : rowOf(error.field, llmRow);
     const none = noneReady[error.field];
     const unpicked =
       (error.field === "llm" && form.llm.provider === "") ||
@@ -289,4 +285,12 @@ export function setupProblems({
 
 function isUpload(field: string): boolean {
   return field === "provided" || field === "subtitles.fontUpload";
+}
+
+// The field a video's topic is typed in: its keyword's, or the title when that has none.
+export function isTopicField(field: string, topics: readonly string[]): boolean {
+  return (
+    (field === "title" && topics.length === 0) ||
+    topics.some((topic) => field === `values.${topic}`)
+  );
 }

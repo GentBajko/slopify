@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { StudioView } from "@app/slices/template-studio/schema.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -7,6 +8,7 @@ import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { ConfirmDialog } from "@/components/kit/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/kit/menu";
+import { plural } from "@/lib/format";
 import { requestNewSchedule } from "@/schedules/new-from";
 import type { PlayHandoff } from "@/templates/play-handoff";
 import { TemplateHistoryDrawer } from "@/templates/row-parts";
@@ -27,7 +29,7 @@ function readyBlocker(
   if (view.gate === "ready") return "it is approved already";
   if (dirty) return "save your changes";
   if (failing === undefined) return "wait for the checks";
-  if (failing > 0) return `fix ${String(failing)} ${failing === 1 ? "check" : "checks"}`;
+  if (failing > 0) return `fix ${plural(failing, "check")}`;
   const open = view.sections.filter((section) => !settled.has(section.state));
   if (open.length > 0)
     return `look over a current sample of ${open.map((section) => section.label).join(", ")}`;
@@ -103,7 +105,7 @@ export function StudioActions({
       await client.invalidateQueries({ queryKey: templateStudioKey(view.template.id) });
     } catch (error) {
       onProblem(
-        `Version ${version} wasn't approved: ${error instanceof Error ? error.message : String(error)} Choose Approve for schedules again.`,
+        `Version ${version} wasn't approved: ${errorText(error)} Choose Approve for schedules again.`,
       );
     } finally {
       setSending(false);
@@ -118,7 +120,7 @@ export function StudioActions({
     try {
       await actions.apply(view.template);
     } catch (error) {
-      onProblem(error instanceof Error ? error.message : String(error));
+      onProblem(errorText(error));
     } finally {
       busy.current = false;
       setStarting(false);

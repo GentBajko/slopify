@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/kit/layout";
 import { TextLink } from "@/components/kit/link";
 import { LoadFailed, LoadingBlock } from "@/components/kit/query-state";
 import { Tabs } from "@/components/kit/tabs";
+import { plural } from "@/lib/format";
 import { keys } from "@/queries";
 import {
   continueFrom,
@@ -290,7 +291,7 @@ function DesignEditor({ design }: { readonly design: DesignView }): ReactElement
       <PageHeader
         crumb={<TextLink to="/designs">Designs</TextLink>}
         title={design.name}
-        meta={`${design.kind === "edit" ? "Picture edit" : "Designed piece"} · ${String(design.steps.length)} ${design.steps.length === 1 ? "version" : "versions"}`}
+        meta={`${design.kind === "edit" ? "Picture edit" : "Designed piece"} · ${plural(design.steps.length, "version")}`}
       />
       {/* Picture, then the tabs that change it, then the versions: on a phone the tabs come
           straight under the picture; on a wide window the versions sit under the picture. */}

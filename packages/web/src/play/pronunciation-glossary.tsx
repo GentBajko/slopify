@@ -4,6 +4,7 @@ import { useApp } from "@/app-context";
 import { Checkbox, HelpLine } from "@/components/kit/field";
 import { helpScope, InfoTip } from "@/components/kit/info-tip";
 import { TextLink } from "@/components/kit/link";
+import { plural } from "@/lib/format";
 import { libraryPronunciationsQuery } from "@/queries";
 
 // "Use pronunciations": names said with the IPA they are given rather than however the voice
@@ -96,7 +97,7 @@ export function NamePronunciationsNote(): ReactElement {
         ? "Reading your Name pronunciations…"
         : terms === 0
           ? "Your Name pronunciations list is empty, so this article's glossary decides."
-          : `${String(terms)} ${terms === 1 ? "name" : "names"} come from your list first, however this article spells them out.`}{" "}
+          : `${plural(terms, "name")} come from your list first, however this article spells them out.`}{" "}
       <TextLink to="/name-pronunciations">Name pronunciations ↗</TextLink>
     </p>
   );

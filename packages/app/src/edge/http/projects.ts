@@ -36,6 +36,7 @@ import { trashProject } from "../../slices/trash/service.js";
 import { setAsideProjects, settledProjects, uploadedProjects } from "../../slices/uploads/repo.js";
 import { settledStatus } from "../../slices/uploads/rules.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { idParam } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
 import { createProject } from "./project-create.js";
@@ -142,7 +143,7 @@ export function projectRoutes(deps: AppDeps) {
             status: 404,
             detail: projectTrashed(deps.db, c.req.valid("param").id)
               ? "This project is in the trash. Restore it in Settings → Trash to open it again."
-              : "This project no longer exists. Go back to Projects to pick another.",
+              : projectGone,
           });
         }
         // Only a project with no saved version yet needs one adopted: asked of one that has,
@@ -226,7 +227,7 @@ export function projectRoutes(deps: AppDeps) {
             detail:
               result.reason === "running"
                 ? "This project is still running. Use Cancel run on the project page first, then delete it."
-                : "This project no longer exists. Go back to Projects to pick another.",
+                : projectGone,
           });
         });
       })

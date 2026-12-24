@@ -1,6 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { toMillis } from "../../kernel/numbers.js";
 import { numberForms } from "../../kernel/ports/number-words.js";
+import { filterReport } from "../loudness/filter-report.js";
 import type { FfmpegRun } from "../loudness/loudnorm.js";
 import { measureFile } from "../loudness/loudnorm.js";
 import { pieceLufs, pieceTruePeak } from "../loudness/model.js";
@@ -201,7 +203,7 @@ export function planPauses(input: {
     const wanted = minimumFor(boundary.kind, settings);
     const have = silence.end - silence.start;
     return wanted > have
-      ? [{ at: round((silence.start + silence.end) / 2), seconds: round(wanted - have) }]
+      ? [{ at: toMillis((silence.start + silence.end) / 2), seconds: toMillis(wanted - have) }]
       : [];
   });
   return { inserts, leading, trailing };
@@ -276,31 +278,13 @@ export async function measurePiece(
   const noise = Number.isFinite(loudness.integrated)
     ? Math.min(quietFloor, loudness.integrated - quietBelow)
     : quietFloor;
-  let stderr = "";
-  await runFfmpeg({
-    bin: run.bin,
-    args: [
-      "-hide_banner",
-      "-nostdin",
-      "-loglevel",
-      "info",
-      "-nostats",
-      "-i",
-      file,
-      "-af",
-      `silencedetect=noise=${noise.toFixed(1)}dB:d=${String(quietSeconds)}`,
-      "-f",
-      "null",
-      "-",
-    ],
-    signal: run.signal,
-    log: run.log,
-    onProgress: (): void => {},
-    onStderr: (text) => {
-      stderr += text;
-    },
-  });
-  return { durationSeconds, silences: parseSilences(stderr, durationSeconds) };
+  const report = await filterReport(
+    run,
+    file,
+    `silencedetect=noise=${noise.toFixed(1)}dB:d=${String(quietSeconds)}`,
+    "info",
+  );
+  return { durationSeconds, silences: parseSilences(report, durationSeconds) };
 }
 
 export interface PausedPiece {
@@ -335,7 +319,7 @@ export async function planPieces(
     if (piece.next === "end" || piece.next === "turn" || following === undefined)
       return { pauses, padEnd: 0 };
     const gap = pauses.trailing + following.leading;
-    return { pauses, padEnd: round(Math.max(0, minimumFor(piece.next, settings) - gap)) };
+    return { pauses, padEnd: toMillis(Math.max(0, minimumFor(piece.next, settings) - gap)) };
   });
 }
 
@@ -370,8 +354,4 @@ export async function applyPauses(
     return sum + (plan?.pauses.inserts.length ?? 0) + ((plan?.padEnd ?? 0) > 0 ? 1 : 0);
   }, 0);
   return { files: written, added };
-}
-
-function round(value: number): number {
-  return Math.round(value * 1000) / 1000;
 }

@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import { usesFacts } from "@app/slices/keywords/rules.js";
 import type { RevisionEdit } from "@app/slices/revisions/model.js";
 import { type ReactElement, useState } from "react";
@@ -43,7 +44,7 @@ export function KeywordFactsRefresh({
       onChange({ ...latest, config: { ...latest.config, keywordFacts } });
       setState({ kind: "done" });
     } catch (error) {
-      setState({ kind: "failed", why: error instanceof Error ? error.message : String(error) });
+      setState({ kind: "failed", why: errorText(error) });
     }
   };
   return (

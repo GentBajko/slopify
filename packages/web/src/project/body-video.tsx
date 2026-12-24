@@ -17,6 +17,7 @@ import { Fold } from "@/components/kit/fold";
 import { TextLink } from "@/components/kit/link";
 import { Player, type PlayerChapter } from "@/components/kit/player";
 import { useToast } from "@/components/kit/toast";
+import { capitalised } from "@/lib/format";
 import { keys } from "@/queries";
 import type { BodyProps } from "./body.js";
 import { outputsOf, roleOf } from "./body.js";
@@ -37,7 +38,7 @@ import { LeadDownloadContext, TitleDownloadContext } from "./read-only.js";
 import { VideoChapters, VideoOmissions } from "./review-video.js";
 import { useOutputMedia } from "./revision-media.js";
 import { YoutubeCopyContext } from "./section-copy.js";
-import { activityText, capitalised, percent, preparingSubtitles } from "./summary.js";
+import { activityText, percent, preparingSubtitles } from "./summary.js";
 import { WaveAudioPlayer } from "./waveform.js";
 
 // The final stage: the player and, beside it once the column is wide enough, everything a

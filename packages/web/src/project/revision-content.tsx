@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { RevisionEdit } from "@app/slices/revisions/model.js";
 import { captionCues } from "@app/slices/subtitles/captions.js";
 import { useQuery } from "@tanstack/react-query";
@@ -184,8 +185,7 @@ export function RevisionContentEditors({
         content: { ...current.edit.content, subtitleCues: { audioFingerprint: fingerprint, cues } },
       });
     } catch (failure) {
-      if (mounted.current && !controller.signal.aborted)
-        setError(failure instanceof Error ? failure.message : String(failure));
+      if (mounted.current && !controller.signal.aborted) setError(errorText(failure));
     } finally {
       if (operation.current === controller) operation.current = undefined;
       mark("captions:load", false);

@@ -6,7 +6,6 @@ import {
   listProjects,
   listPrompts,
   listProviders,
-  listStaged,
   listVoices,
   readAppSettings,
   readLibraryPronunciations,
@@ -127,10 +126,6 @@ export function pronunciationsHeardQuery(api: Api, id: string) {
 
 export function runCostQuery(api: Api, id: string) {
   return queryOptions({ queryKey: keys.runCost(id), queryFn: () => readRunCost(api, id) });
-}
-
-export function stagingQuery(api: Api) {
-  return queryOptions({ queryKey: keys.staging, queryFn: () => listStaged(api) });
 }
 
 export function noticeQuery(api: Api) {

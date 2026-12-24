@@ -5,8 +5,8 @@ import type { Api } from "@/api";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/kit/popover";
-import { copyText } from "@/fixes/fix-actions";
 import { errorOf, problemOf } from "@/http";
+import { copyText } from "@/lib/clipboard";
 
 import { openRevisionFolder } from "./revision-api.js";
 

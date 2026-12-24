@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { jsonBetween } from "../../kernel/json-answer.js";
+import { toMillis } from "../../kernel/numbers.js";
 import type { Message } from "../../kernel/ports/llm.js";
 import { editSettings } from "../../kernel/ports/settings-places.js";
 import { youtubeTimestamp } from "../youtube/timestamps.js";
@@ -119,7 +120,7 @@ export function clipBounds(
     durationSeconds,
     closing.end + Math.max(0, Math.min(tailSeconds, (after - closing.end) / 2)),
   );
-  return { start: round(start), end: round(end) };
+  return { start: toMillis(start), end: toMillis(end) };
 }
 
 export function pickMessages(brief: PickBrief): readonly Message[] {
@@ -307,8 +308,8 @@ export function checkPicks(
     kept.push({
       first,
       last,
-      start: round(start),
-      end: round(end),
+      start: toMillis(start),
+      end: toMillis(end),
       title,
       description,
       hashtags,
@@ -338,8 +339,4 @@ export function noPicksMessage(problems: readonly string[], limits: PickLimits):
   if (shortVideo)
     return `The narration is ${String(Math.round(limits.durationSeconds))} seconds long, shorter than the ${String(limits.minSeconds)}-second minimum for a short, so there is nothing to cut. Lower the shortest Length in ${editSettings.shorts}, then Try again.`;
   return `The AI model didn't pick any clip Slopify could use as a short, twice (${problems[0] ?? "no clips were listed"}). Try again; if it keeps happening, widen the Length range in ${editSettings.shorts}, or choose another model in ${editSettings.writer}.`;
-}
-
-function round(seconds: number): number {
-  return Math.round(seconds * 1000) / 1000;
 }

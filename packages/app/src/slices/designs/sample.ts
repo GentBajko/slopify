@@ -1,4 +1,5 @@
 import { transact } from "../../kernel/db/tx.js";
+import { dollars } from "../../kernel/words.js";
 import { plansSwitch } from "../template-studio/budget.js";
 import { budgetSentence } from "./budget.js";
 import { missingValues } from "./fields.js";
@@ -71,7 +72,6 @@ export interface DesignSamples {
 }
 
 const holdSlack = (ack: number): number => ack * 1.25 + 0.05;
-const money = (value: number): string => `$${value.toFixed(2)}`;
 
 function view(row: SampleRow): SampleView {
   return {
@@ -131,7 +131,7 @@ export function createDesignSamples(deps: DesignSampleDeps): DesignSamples {
       : quote.unknown > 0
         ? "Waiting: the price of this sample's picture isn't known, so Slopify didn't make it. Press Make sample to make it anyway."
         : quote.high > holdSlack(acknowledgedHigh)
-          ? `Waiting: this sample now costs about ${money(quote.high)}, more than the ${money(acknowledgedHigh)} you saw. Press Make sample (${money(quote.high)}) to make it.`
+          ? `Waiting: this sample now costs about ${dollars(quote.high)}, more than the ${dollars(acknowledgedHigh)} you saw. Press Make sample (${dollars(quote.high)}) to make it.`
           : spent + quote.high > budget + 0.005
             ? budgetSentence(spent + quote.high, budget)
             : null;

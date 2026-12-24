@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import { useEffect, useId, useRef, useState } from "react";
 import type { StagedFile, UploadKind } from "@/api";
 import { discardStaged, listStaged, uploadStaged } from "@/api";
@@ -91,7 +92,7 @@ export function RevisionUpload({
         try {
           await discardStaged(api, stagedId);
         } catch (cleanupFailure) {
-          message += ` The partial upload couldn't be removed (${cleanupFailure instanceof Error ? cleanupFailure.message : String(cleanupFailure)}); use Clear leftover files in Settings → Backup & storage to clear it.`;
+          message += ` The partial upload couldn't be removed (${errorText(cleanupFailure)}); use Clear leftover files in Settings → Backup & storage to clear it.`;
         }
       }
       if (mounted.current) setError(message);

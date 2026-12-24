@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
+import { sha256 } from "../hash.js";
 import type { StageKind } from "../pipeline.js";
 
 export type WorkKey = string;
@@ -42,7 +42,7 @@ const finiteNumber = z.number().finite();
 export function fingerprintJson(value: unknown): Fingerprint {
   const text = canonicalJson(value);
   if (text === undefined) throw new SyntaxError("Nothing to fingerprint");
-  return createHash("sha256").update(text).digest("hex");
+  return sha256(text);
 }
 function canonicalJson(input: unknown): string | undefined {
   let value = input;
@@ -97,5 +97,5 @@ export function fingerprint(value: FingerprintValue): Fingerprint {
       })
       .join(",")}}`;
   }
-  return createHash("sha256").update(canonical(value)).digest("hex");
+  return sha256(canonical(value));
 }

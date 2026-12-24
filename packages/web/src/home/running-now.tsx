@@ -13,10 +13,11 @@ import { Lightbox, MediaFrame, MediaGrid } from "@/components/kit/media";
 import { LoadFailed, LoadingBlock } from "@/components/kit/query-state";
 import { Status } from "@/components/kit/status";
 import { type Step, Steps } from "@/components/kit/steps";
+import { capitalised } from "@/lib/format";
 import { stageWords } from "@/lib/stage-words";
 import { projectStateOf, retryingWord } from "@/lib/state-words";
 import { limitWaitLine } from "@/project/limit-wait";
-import { activityText, capitalised, clockTime, stageName } from "@/project/summary";
+import { activityText, clockTime, stageName } from "@/project/summary";
 import { useLiveProject } from "@/project/use-live";
 import { projectQuery } from "@/queries";
 

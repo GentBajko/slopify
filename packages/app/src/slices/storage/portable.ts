@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   closeSync,
   constants,
@@ -13,15 +12,17 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { crc32 } from "node:zlib";
 import { strFromU8, strToU8, Unzip, UnzipInflate, zipSync } from "fflate";
 import { z } from "zod";
 import { transact } from "../../kernel/db/tx.js";
 import { isUnreachablePath } from "../../kernel/errors.js";
+import { sha256 } from "../../kernel/hash.js";
 import type { Ids } from "../../kernel/ids.js";
 import type { Paths } from "../../kernel/paths.js";
+import { isInside } from "../../kernel/paths.js";
 import { liveProject } from "../admission/repo.js";
 import { silenceGapSecondsMax } from "../admission/rules.js";
 import { detectSlots } from "../admission/substitute.js";
@@ -1075,7 +1076,7 @@ export function validFontContent(
   content: Uint8Array,
 ): boolean {
   if (content.byteLength < 12 || content.byteLength > fontMaxBytes) return false;
-  if (`uploaded-${createHash("sha256").update(content).digest("hex")}` !== id) return false;
+  if (`uploaded-${sha256(content)}` !== id) return false;
   const metadata = readFontMetadata(content);
   return metadata?.length === 1 && metadata[0]?.extension === extension;
 }
@@ -1154,11 +1155,6 @@ function planStagedImport(
   });
 }
 
-function inside(root: string, path: string): boolean {
-  const r = relative(root, path);
-  return r === "" || (r !== ".." && !r.startsWith(`..${sep}`) && !isAbsolute(r));
-}
-
 export function storageBytes(paths: Paths): {
   readonly data: number;
   readonly projects: number;
@@ -1169,10 +1165,10 @@ export function storageBytes(paths: Paths): {
   const backups = defaultBackupsDir(paths);
   const projects =
     directoryBytes(paths.projects) -
-    (inside(paths.projects, backups) ? directoryBytes(backups) : 0);
+    (isInside(paths.projects, backups) ? directoryBytes(backups) : 0);
   const staging = directoryBytes(paths.staging);
   const data =
-    directoryBytes(paths.dataDir) + (inside(paths.dataDir, paths.projects) ? 0 : projects);
+    directoryBytes(paths.dataDir) + (isInside(paths.dataDir, paths.projects) ? 0 : projects);
   return { data, projects, staging };
 }
 

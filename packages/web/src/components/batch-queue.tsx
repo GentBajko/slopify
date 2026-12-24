@@ -10,7 +10,7 @@ import { QueryState } from "@/components/kit/query-state";
 import { Status } from "@/components/kit/status";
 import { useToast } from "@/components/kit/toast";
 import { helpEntry } from "@/help/catalog";
-import { read } from "@/http";
+import { jsonRequest, read } from "@/http";
 import { plural } from "@/lib/format";
 import { keys, projectsQuery } from "@/queries";
 import { restoreTrashItem } from "@/trash/api";
@@ -223,10 +223,9 @@ async function moveQueued(
   by: -1 | 1,
 ): Promise<{ readonly queue: QueueEntry[] }> {
   return read<{ queue: QueueEntry[] }>(
-    await api.fetch(`${api.origin}/api/projects/queue/${encodeURIComponent(projectId)}/move`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ by }),
-    }),
+    await api.fetch(
+      `${api.origin}/api/projects/queue/${encodeURIComponent(projectId)}/move`,
+      jsonRequest("POST", { by }),
+    ),
   );
 }

@@ -10,6 +10,7 @@ import { Button } from "@/components/kit/button";
 import { PageHeader } from "@/components/kit/layout";
 import { LoadingBlock, QueryState } from "@/components/kit/query-state";
 import { useToast } from "@/components/kit/toast";
+import { copyText } from "@/lib/clipboard";
 import { EditorCrumb } from "@/library/editor-frame";
 
 // What worked on YouTube (a channel's page links here): every finished title and thumbnail test
@@ -101,13 +102,13 @@ export function AbResultsRoute(): ReactElement {
               type="button"
               variant="secondary"
               onClick={() =>
-                void navigator.clipboard?.writeText(notesOf(list)).then(
-                  () =>
-                    notify(
-                      "Copied the notes. Paste them into the prompt that writes titles.",
-                      "success",
-                    ),
-                  () => notify("Couldn't copy the notes. Select them and copy by hand.", "error"),
+                void copyText(notesOf(list)).then((copied) =>
+                  copied
+                    ? notify(
+                        "Copied the notes. Paste them into the prompt that writes titles.",
+                        "success",
+                      )
+                    : notify("Couldn't copy the notes. Select them and copy by hand.", "error"),
                 )
               }
             >

@@ -1,7 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { z } from "zod";
+import { sha256 } from "../../kernel/hash.js";
 import type { Paths } from "../../kernel/paths.js";
 import type { FontSummary } from "./model.js";
 import { fontMaxBytes } from "./model.js";
@@ -39,7 +40,7 @@ export async function uploadFont(paths: Paths, input: FontUpload): Promise<FontU
   const face = metadata?.[0];
   if (face === undefined || metadata?.length !== 1 || face.extension === ".ttc")
     return { ok: false, reason: "invalid-font" };
-  const id = `uploaded-${createHash("sha256").update(input.content).digest("hex")}`;
+  const id = `uploaded-${sha256(input.content)}`;
   const root = join(paths.dataDir, "fonts");
   await mkdir(root, { recursive: true, mode: 0o700 });
   if (!(await lstat(root)).isDirectory())

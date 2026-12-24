@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { sha256 } from "../../kernel/hash.js";
 import type { AssistantTurnAccess, AssistantTurnTokens } from "./access.js";
 
 // Each turn's token: 32 random bytes, made when the turn starts and revoked when it ends, so
@@ -12,7 +13,7 @@ export interface TurnTokens extends AssistantTurnTokens {
 }
 
 function keyOf(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
+  return sha256(token);
 }
 
 export function createTurnTokens(): TurnTokens {

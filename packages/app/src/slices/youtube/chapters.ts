@@ -6,6 +6,7 @@
 // description is shown or copied, never stored: the generated file, the user's edit and every
 // fingerprint stay as they were, and the page says what was changed. Pure and browser-safe.
 
+import { plural } from "../../kernel/words.js";
 import { minChapterSeconds, minChapters } from "./model.js";
 import { parseTimestamp, youtubeTimestamp } from "./timestamps.js";
 
@@ -119,7 +120,7 @@ export function fitChapters(text: string, durationSeconds?: number): ChapterFit 
 
   if (chapters.length < minChapters) {
     adjustments.push(
-      `left the chapter list out, since YouTube needs at least ${String(minChapters)} chapters of ${String(minChapterSeconds)} s or more and only ${String(chapters.length)} ${chapters.length === 1 ? "is" : "are"} left`,
+      `left the chapter list out, since YouTube needs at least ${String(minChapters)} chapters of ${String(minChapterSeconds)} s or more and only ${plural(chapters.length, "is", "are")} left`,
     );
     chapters = [];
   }

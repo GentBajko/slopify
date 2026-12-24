@@ -22,6 +22,15 @@ export type SaveResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly fields: readonly FieldError[] };
 
+// A request that carries JSON.
+export function jsonRequest(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
 export async function read<T>(response: Response): Promise<T> {
   if (!response.ok) {
     throw await failure(response);
@@ -146,6 +155,15 @@ export function understood<T>(schema: { parse: (raw: unknown) => T }, raw: unkno
   }
 }
 
+// A successful reply in the shape this page expects; a refusal throws the server's sentence.
+export async function readAs<T>(
+  schema: { parse: (raw: unknown) => T },
+  response: Response,
+): Promise<T> {
+  if (!response.ok) throw await failure(response);
+  return understood(schema, await response.json());
+}
+
 // The refusals a page shows beside what it asked for: invalid, not found, changed meanwhile.
 const refusalStatuses: readonly number[] = [400, 404, 409];
 
@@ -225,4 +243,19 @@ export async function refusable<T>(
   const raw = await jsonOf(response);
   if (response.ok) return { ok: true, value: understood(schema, raw) };
   return { ok: false, refusal: refusalFrom(response, raw, options) };
+}
+
+// The same for a caller that shows only the refusal's sentence and its reason.
+export type Reply<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly message: string; readonly reason: string };
+
+export async function replyOf<T>(response: Response, schema: z.ZodType<T>): Promise<Reply<T>> {
+  const result = await refusable(response, schema);
+  if (result.ok) return result;
+  return {
+    ok: false,
+    message: result.refusal.message,
+    reason: result.refusal.reason ?? "invalid-request",
+  };
 }

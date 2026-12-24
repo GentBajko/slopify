@@ -1,6 +1,6 @@
 import { fixFor } from "@app/slices/fixes/rules.js";
 import { paceSteps } from "@app/slices/voices/model.js";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 import { type ReactElement, useRef, useState } from "react";
 import { useApp } from "@/app-context";
@@ -73,11 +73,7 @@ export function CastEditor({
   // Add to cast is never drawn greyed: pressed with no name, it says so and puts the cursor there.
   const [unnamed, setUnnamed] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
-  const refresh = () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: channelKey(channelId) }),
-      client.invalidateQueries({ queryKey: channelsKey }),
-    ]);
+  const refresh = () => refreshChannel(client, channelId);
   const save = useMutation({
     mutationFn: async () => {
       const input = {
@@ -310,11 +306,7 @@ function Pictures({
   const [prompt, setPrompt] = useState(
     `${member.name}${member.description.trim() ? `, ${member.description.trim()}` : ""}. A clear reference picture on a plain background, the whole ${member.kind === "place" ? "place" : member.kind === "object" ? "object" : "figure"} in view.`,
   );
-  const refresh = () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: channelKey(channelId) }),
-      client.invalidateQueries({ queryKey: channelsKey }),
-    ]);
+  const refresh = () => refreshChannel(client, channelId);
   const upload = useMutation({
     mutationFn: (picked: File) => uploadCastImage(api, member.id, picked),
     onSettled: refresh,
@@ -601,4 +593,12 @@ export function PictureFailure({
       )}
     </>
   );
+}
+
+// The channel and the list that counts its cast, read again after a change.
+function refreshChannel(client: QueryClient, channelId: string): Promise<unknown> {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: channelKey(channelId) }),
+    client.invalidateQueries({ queryKey: channelsKey }),
+  ]);
 }

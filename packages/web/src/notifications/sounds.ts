@@ -1,3 +1,5 @@
+import { browserChoice } from "./browser-choice.js";
+
 // Run sounds: a chime when a run starts and a different one when it ends, loud enough to hear
 // from another room, like a message arriving on a phone. They are played by the Web Audio API
 // from a few notes, so there is no file to load. A per-browser switch, on unless turned off;
@@ -5,38 +7,10 @@
 
 export type RunSound = "start" | "end";
 
-const preferenceKey = "slopify.notifications.sound";
-const listeners = new Set<() => void>();
-
-export function runSoundsOn(): boolean {
-  try {
-    return window.localStorage.getItem(preferenceKey) !== "off";
-  } catch {
-    return true;
-  }
-}
-
-export function setRunSounds(on: boolean): void {
-  try {
-    if (on) window.localStorage.removeItem(preferenceKey);
-    else window.localStorage.setItem(preferenceKey, "off");
-  } catch {
-    // Without storage the choice can't be kept; the switch reads back on.
-  }
-  for (const listener of listeners) listener();
-}
-
-export function onRunSoundsChange(listener: () => void): () => void {
-  listeners.add(listener);
-  const fromOtherTab = (event: StorageEvent): void => {
-    if (event.key === preferenceKey) listener();
-  };
-  window.addEventListener("storage", fromOtherTab);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", fromOtherTab);
-  };
-}
+const choice = browserChoice("slopify.notifications.sound", true);
+export const runSoundsOn = choice.on;
+export const setRunSounds = choice.set;
+export const onRunSoundsChange = choice.onChange;
 
 // Start: two quick rising notes. End: three notes that climb and settle, longer and brighter,
 // so the two are told apart without looking.

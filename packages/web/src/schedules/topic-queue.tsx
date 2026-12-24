@@ -12,7 +12,10 @@ import { Button } from "@/components/kit/button";
 import { Callout } from "@/components/kit/callout";
 import { Field, Select, Textarea } from "@/components/kit/field";
 import { Segmented } from "@/components/kit/switch";
+import { copyText } from "@/lib/clipboard";
+import { plural } from "@/lib/format";
 import { limitCount } from "@/lib/limit-count";
+import { saveFile } from "@/lib/save-file";
 import {
   importedRows,
   modeLabels,
@@ -68,24 +71,19 @@ export function TopicFields({
   const titleUsesTopic = keyword !== null && form?.title.includes(`{{${keyword}}}`) === true;
   const yamlText = () => formatTopicList(queueResult(queue, context).rows, keyword);
   const copyYaml = () => {
-    const text = yamlText();
-    if (!navigator.clipboard) {
-      setExported("Couldn't copy the list. Switch to YAML / JSON, select the text and copy it.");
-      return;
-    }
-    void navigator.clipboard.writeText(text).then(
-      () => setExported(`Copied ${String(rows.length)} topics as YAML.`),
-      () =>
-        setExported("Couldn't copy the list. Switch to YAML / JSON, select the text and copy it."),
+    void copyText(yamlText()).then((copied) =>
+      setExported(
+        copied
+          ? `Copied ${String(rows.length)} topics as YAML.`
+          : "Couldn't copy the list. Switch to YAML / JSON, select the text and copy it.",
+      ),
     );
   };
   const downloadYaml = () => {
-    const url = URL.createObjectURL(new Blob([yamlText()], { type: "application/yaml" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${(exportName.trim() || "schedule").replace(/[^\w.-]+/g, "-")}-topics.yaml`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(
+      `${(exportName.trim() || "schedule").replace(/[^\w.-]+/g, "-")}-topics.yaml`,
+      new Blob([yamlText()], { type: "application/yaml" }),
+    );
     setExported(`Downloaded ${String(rows.length)} topics as YAML.`);
   };
   const importInput = useRef<HTMLInputElement>(null);
@@ -105,7 +103,7 @@ export function TopicFields({
     }
     onQueue(withRows(queue, [...queueResult(queue, context).rows, ...read.rows], keyword));
     setExported(
-      `Imported ${String(read.rows.length)} ${read.rows.length === 1 ? "topic" : "topics"} from ${file.name}, after the ones already here.`,
+      `Imported ${plural(read.rows.length, "topic")} from ${file.name}, after the ones already here.`,
     );
   };
   const addable = keywords.filter((name) => name !== keyword && !queue.columns.includes(name));
@@ -183,7 +181,7 @@ export function TopicFields({
           label={
             rows.length === 0
               ? "One per line"
-              : `${String(rows.length)} ${rows.length === 1 ? "topic" : "topics"} · next: ${next?.title ?? ""}`
+              : `${plural(rows.length, "topic")} · next: ${next?.title ?? ""}`
           }
         >
           <Textarea

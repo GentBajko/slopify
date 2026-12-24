@@ -1,5 +1,6 @@
+import type { z } from "zod";
 import { type ModelAccess, type ProviderErrorKind, providerError } from "../kernel/ports/model.js";
-import { missingKey } from "./explain.js";
+import { missingKey, unreadable } from "./explain.js";
 import { retryAfter } from "./retry-after.js";
 
 // The plumbing every HTTP provider adapter repeats around a failed call. What the provider
@@ -60,4 +61,11 @@ export function httpProviderError(
     ...(access === undefined ? {} : { access }),
     ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
   });
+}
+
+// A provider's successful answer, read against the shape this adapter expects.
+export function readAnswer<T>(schema: z.ZodType<T>, text: string, provider: string): T {
+  const parsed = schema.safeParse(safeJson(text));
+  if (!parsed.success) throw providerError({ kind: "other", message: unreadable(provider) });
+  return parsed.data;
 }

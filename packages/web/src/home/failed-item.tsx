@@ -8,7 +8,8 @@ import { Button } from "@/components/kit/button";
 import { ButtonLink } from "@/components/kit/link";
 import { Status } from "@/components/kit/status";
 import { useToast } from "@/components/kit/toast";
-import { copyText } from "@/fixes/fix-actions";
+import { copyText } from "@/lib/clipboard";
+
 import { stageWords } from "@/lib/stage-words";
 import { fixOf } from "@/project/fix-it";
 import { keys } from "@/queries";

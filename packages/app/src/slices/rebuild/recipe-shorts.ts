@@ -24,6 +24,7 @@ import {
   type ResolvedWorkRecipe,
   recipe,
   resourceIdentity,
+  savedAnswer,
   selectedAsset,
   selectedReference,
 } from "./recipe-model.js";
@@ -552,35 +553,14 @@ export function savedPicked(
   return pickedShortsOf(piece?.piece.payload);
 }
 
-// A clip's saved image prompts, when they answer this plan's request. The request carries
-// the model's thinking settings from the catalogue, which the plan without a catalogue has
-// not got, so either fingerprint matches (like `matchingText`).
+// A clip's saved image prompts, when they answer this plan's request.
 function savedPrompts(
   context: RecipeContext,
   prompts: ResolvedWorkRecipe,
   token: string | null,
 ): readonly string[] | undefined {
-  const logical =
-    context.catalogue === undefined || prompts.input.kind !== "llm"
-      ? prompts.fingerprint
-      : recipe(
-          { content: context.content },
-          prompts.key,
-          prompts.stage,
-          { ...prompts.input, thinkingConfig: null },
-          prompts.dependsOn,
-          { token },
-        ).fingerprint;
-  const piece = context.manifest.pieces.find(
-    (row) =>
-      row.key === prompts.key &&
-      selectedReference(row) &&
-      row.piece.state === "done" &&
-      (row.fingerprint === prompts.fingerprint || row.fingerprint === logical),
-  );
-  if (piece?.piece.payload === undefined || piece.piece.payload === null) return undefined;
   const parsed = z
     .object({ prompts: z.array(z.string()) })
-    .safeParse(JSON.parse(piece.piece.payload));
+    .safeParse(savedAnswer(context, prompts, { token }));
   return parsed.success ? parsed.data.prompts : undefined;
 }

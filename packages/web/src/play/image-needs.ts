@@ -3,10 +3,7 @@ import { type OutputKind, outputKindOf, outputNoun } from "./output-kind";
 import { type PlayFormState, shortsOn } from "./state";
 
 // "a, b and c".
-export function listed(parts: readonly string[]): string {
-  if (parts.length <= 1) return parts[0] ?? "";
-  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""}`;
-}
+export { listOf as listed } from "@app/kernel/words.js";
 
 type NeedsForm = Pick<PlayFormState, "sources" | "shorts" | "videoEdit">;
 

@@ -1,5 +1,7 @@
 import type { StageKind } from "@app/kernel/pipeline.js";
 import type { ListingOutputs, ProjectListing } from "@app/slices/admission/model.js";
+import { youtubeTimestamp } from "@app/slices/youtube/timestamps.js";
+import { plural } from "@/lib/format";
 import { stageWords } from "@/lib/stage-words";
 import { shortDate, startedAt } from "@/lib/utils";
 
@@ -8,13 +10,7 @@ import { shortDate, startedAt } from "@/lib/utils";
 
 // "3:05", "1:02:10".
 export function lengthWords(seconds: number): string {
-  const whole = Math.max(0, Math.round(seconds));
-  const hours = Math.floor(whole / 3600);
-  const minutes = Math.floor((whole % 3600) / 60);
-  const rest = String(whole % 60).padStart(2, "0");
-  return hours > 0
-    ? `${String(hours)}:${String(minutes).padStart(2, "0")}:${rest}`
-    : `${String(minutes)}:${rest}`;
+  return youtubeTimestamp(Math.round(seconds));
 }
 
 // "video + 2 shorts + PDF", "video + 1 short + audio"; undefined when nothing was made.
@@ -22,9 +18,7 @@ export function madeWords(outputs: ListingOutputs | undefined): string | undefin
   if (outputs === undefined) return undefined;
   const parts = [
     outputs.video ? "video" : undefined,
-    outputs.shorts === 0
-      ? undefined
-      : `${String(outputs.shorts)} ${outputs.shorts === 1 ? "short" : "shorts"}`,
+    outputs.shorts === 0 ? undefined : `${plural(outputs.shorts, "short")}`,
     outputs.pdf ? "PDF" : undefined,
     outputs.audio ? "audio" : undefined,
   ].filter((part) => part !== undefined);

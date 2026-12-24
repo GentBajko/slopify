@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { parentPort, Worker, workerData } from "node:worker_threads";
+import { errorText } from "../../kernel/errors.js";
 import { attachPlaces, attachSamples, type Paths } from "../../kernel/paths.js";
 import { sampleProjects } from "../template-studio/repo.js";
 import { createPlaces } from "./places.js";
@@ -89,6 +90,6 @@ if (
   try {
     port.postMessage({ usage: scanStorage(workerData as UsageJob) });
   } catch (error) {
-    port.postMessage({ error: error instanceof Error ? error.message : String(error) });
+    port.postMessage({ error: errorText(error) });
   }
 }

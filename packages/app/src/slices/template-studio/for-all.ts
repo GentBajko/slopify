@@ -1,13 +1,15 @@
 import { setImmediate as yieldTurn } from "node:timers/promises";
 import { z } from "zod";
 import { transact } from "../../kernel/db/tx.js";
+import { dollars, plural } from "../../kernel/words.js";
 import { templateById, templateSummaries } from "../project-templates/repo.js";
+import { exceedsAcknowledged, unpricedSteps } from "./accept-price.js";
 import { type BudgetRoom, budgetRoom, budgetWords, fitsBudget, plansSwitch } from "./budget.js";
 import { enqueueJob } from "./jobs.js";
 import type { StudioRefusal, TemplateSection } from "./model.js";
 import { quoteSample } from "./quote.js";
 import { sampleVersions, setSampleVersion } from "./repo.js";
-import { exceedsAcknowledged, type SaveDeps } from "./save.js";
+import type { SaveDeps } from "./save.js";
 import { affectedSections } from "./sections.js";
 import { paidSections } from "./status.js";
 
@@ -38,8 +40,6 @@ export interface ForAllQuote {
   readonly budget: BudgetRoom;
   readonly sentence: string;
 }
-
-const money = (value: number) => `$${value.toFixed(2)}`;
 
 // The sections a template's newest version has no sample of: every one before its first
 // sample, the ones changed since the last one made, none when it is made or on its way.
@@ -104,7 +104,7 @@ function sentenceOf(makeable: readonly ForAllItem[], room: BudgetRoom): string {
     return "Every template's sample is made for its newest version. Nothing to make.";
   const total = makeable.reduce((sum, item) => sum + item.high, 0);
   const fitting = makeable.filter((item) => item.fits).length;
-  const head = `${String(count)} ${count === 1 ? "template needs" : "templates need"} a sample: about ${money(total)} in all.`;
+  const head = `${plural(count, "template needs", "templates need")} a sample: about ${dollars(total)} in all.`;
   if (fitting === count) return head;
   const waiting = count - fitting;
   const onPlan = makeable.filter((item) => !item.fits && item.usesPlan && !room.plans).length;
@@ -160,7 +160,7 @@ export async function makeSamplesForAll(deps: SaveDeps, raw: unknown): Promise<F
     return {
       ok: false,
       reason: "cost-changed",
-      message: `Making them now costs about ${money(quote.total)}, more than the ${money(parsed.data.acknowledgedTotal)} you saw. Press Make samples for all again to accept the new price.`,
+      message: `Making them now costs about ${dollars(quote.total)}, more than the ${dollars(parsed.data.acknowledgedTotal)} you saw. Press Make samples for all again to accept the new price.`,
       quote,
     };
   const at = deps.clock.now().toISOString();
@@ -181,7 +181,7 @@ export async function makeSamplesForAll(deps: SaveDeps, raw: unknown): Promise<F
           at,
           quotedHigh: item.high,
           heldReason: unpriced
-            ? `Waiting: ${String(item.unknown)} ${item.unknown === 1 ? "step of this sample has" : "steps of this sample have"} no known price. Press Make sample to accept that and make it.`
+            ? `Waiting: ${unpricedSteps(item.unknown)} Press Make sample to accept that and make it.`
             : item.usesPlan && !quote.budget.plans
               ? `Waiting: ${budgetWords(quote.budget, item, "this sample")}, then press Make sample.`
               : budgetHeld,

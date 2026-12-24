@@ -146,6 +146,7 @@ if (
       port.postMessage({ counts });
     },
     (error: unknown) => {
+      // Not `errorText`: from source (tests) Node runs this file alone and finds no other module.
       port.postMessage({ error: error instanceof Error ? error.message : String(error) });
     },
   );

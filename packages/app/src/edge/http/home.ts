@@ -10,6 +10,7 @@ import { markNotUploaded } from "../../slices/studio/videos.js";
 import { notReadySentence, runnableTemplate } from "../../slices/template-studio/schedule-gate.js";
 import { markUploaded, setAside } from "../../slices/uploads/repo.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { idParam, idString } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
 
@@ -87,7 +88,7 @@ export function uploadedRoutes(deps: Pick<AppDeps, "db" | "clock">) {
           if (!result.ok)
             return problem(c, {
               status: 404,
-              detail: "This project no longer exists. Go back to Projects to pick another.",
+              detail: projectGone,
             });
           return c.json({ setAside: c.req.valid("json").setAside });
         },
@@ -107,7 +108,7 @@ export function uploadedRoutes(deps: Pick<AppDeps, "db" | "clock">) {
           if (!result.ok)
             return problem(c, {
               status: 404,
-              detail: "This project no longer exists. Go back to Projects to pick another.",
+              detail: projectGone,
             });
           return c.json({ uploadedAt: result.uploadedAt });
         },

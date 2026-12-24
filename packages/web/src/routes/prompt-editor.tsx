@@ -6,8 +6,7 @@ import {
 } from "@app/slices/library/model.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useId, useRef, useState } from "react";
-import type { FieldError } from "@/api";
+import { useId, useState } from "react";
 import { removePrompt, savePrompt, setPromptPhotorealistic } from "@/api";
 import { useApp } from "@/app-context";
 import { DetectedSlots } from "@/components/detected-slots";
@@ -26,14 +25,7 @@ import { useLeaveWhenSaved } from "@/components/saved-tick";
 import { SlotBody } from "@/components/slot-body";
 import { StartFromExample } from "@/components/start-from-example";
 import type { HelpId } from "@/help/catalog";
-import {
-  bodyProblems,
-  draftProblems,
-  draftWarnings,
-  firstProblem,
-  nameProblems,
-  slotNames,
-} from "@/lib/draft-lint";
+import { firstProblem, nameProblems } from "@/lib/draft-lint";
 import { usePromptDraft } from "@/lib/form-drafts";
 import { exampleGroups, type PromptExample } from "@/lib/prompt-examples";
 import {
@@ -52,6 +44,7 @@ import {
   editorChoice,
   editorSurface,
 } from "@/library/editor-frame";
+import { useTextCheck } from "@/library/use-text-check";
 import { promptsQuery } from "@/queries";
 import { useTutorialEvent, useTutorialProgress } from "@/tutorial/context";
 
@@ -82,13 +75,11 @@ export function PromptEditorRoute({
   const bodyId = useId();
   const lintId = useId();
   const hintId = useId();
-  const nameBox = useRef<HTMLInputElement>(null);
 
   const draftKey = JSON.stringify(
     promptId === undefined ? ["new", kind, from ?? null] : ["prompt", promptId],
   );
   const [edited, setEdited] = usePromptDraft(draftKey);
-  const [refused, setRefused] = useState<readonly FieldError[]>([]);
   const [savedPrompt, setSavedPrompt] = useState<Prompt | undefined>(undefined);
   const saved = savedPrompt !== undefined;
   // Where a successful save goes: back to the list, or on to Create with the prompt picked.
@@ -96,10 +87,6 @@ export function PromptEditorRoute({
   const [deleting, setDeleting] = useState(false);
   const [replacing, setReplacing] = useState<PromptExample | undefined>(undefined);
   const [kindOpen, setKindOpen] = useState(false);
-  // A missing name or text is said only once it matters: after the name was left empty, or
-  // after a press of Save.
-  const [nameLeft, setNameLeft] = useState(false);
-  const [tried, setTried] = useState(false);
 
   const rows = prompts.data?.prompts;
   const wanted = promptId ?? from;
@@ -115,12 +102,15 @@ export function PromptEditorRoute({
       ? undefined
       : { kind: savedPrompt.kind, name: savedPrompt.name, body: savedPrompt.body };
   const draft = edited ?? savedDraft ?? base;
+  const grandfathered = promptId !== undefined && found !== undefined ? found.slots : [];
+  const check = useTextCheck<PromptDraft>(draft, setEdited, grandfathered);
+  const { edit, problems, blocked, slots, lint, nameEmpty, bodyEmpty } = check;
 
   const save = useMutation({
     mutationFn: (next: PromptDraft) => savePrompt(api, next, promptId),
     onSuccess: async (result, submitted) => {
       if (!result.ok) {
-        setRefused(result.fields);
+        check.refuse(result.fields);
         return;
       }
       setSavedPrompt(result.value);
@@ -157,12 +147,6 @@ export function PromptEditorRoute({
     else onLeave(draft.kind);
   });
 
-  // A refusal names its field and stands until that field is edited, which is how a
-  // collision keeps Save held while the taken name is still on the form.
-  const edit = (next: PromptDraft, field: string): void => {
-    setEdited(next);
-    setRefused((current) => current.filter((problem) => problem.field !== field));
-  };
   // A new prompt's name follows the first words of its text until a name of one's own is
   // typed, so a prompt can be saved without thinking one up. A copy keeps "<name> copy".
   const editBody = (body: string): void => {
@@ -174,34 +158,9 @@ export function PromptEditorRoute({
       edit({ ...draft, body }, "body");
       return;
     }
-    setEdited({ ...draft, body, name: nameFromText(body) });
-    setRefused((current) =>
-      current.filter((problem) => problem.field !== "body" && problem.field !== "name"),
-    );
+    edit({ ...draft, body, name: nameFromText(body) }, "body", "name");
   };
 
-  // The stored prompt's own keyword names, which its save lets through, as the server does.
-  const grandfathered = promptId !== undefined && found !== undefined ? found.slots : [];
-  const problems = draftProblems(draft, refused, grandfathered);
-  const nameEmpty = draft.name.trim() === "";
-  const bodyEmpty = draft.body.trim() === "";
-  // What is said now: an empty name once it was left empty, an empty text once Save was
-  // pressed, and every other problem as soon as it is typed.
-  const said = problems.filter(
-    (problem) =>
-      tried ||
-      !(
-        (problem.field === "name" && nameEmpty && !nameLeft) ||
-        (problem.field === "body" && bodyEmpty)
-      ),
-  );
-  const blocked = firstProblem(said);
-  const slots = slotNames(draft.body);
-  // An untouched text is not an error in the box: its "Enter the text." is the sentence beside
-  // Save, not a red mark on a field nobody has typed in yet.
-  const lint = bodyEmpty ? [] : bodyProblems(problems);
-  const named = nameProblems(said);
-  const warnings = bodyEmpty ? [] : draftWarnings(draft);
   useTutorialProgress({
     promptNamed: !nameEmpty && nameProblems(problems).length === 0,
     promptBodyReady: !bodyEmpty && lint.length === 0,
@@ -212,14 +171,8 @@ export function PromptEditorRoute({
     promptIsImage: draft.kind === "image",
   });
 
-  // Save, or say what stops it: the first problem goes beside Save and a missing name is
-  // marked on its field, which gets the cursor.
   const attempt = (next: "leave" | "make"): void => {
-    if (problems.length > 0) {
-      setTried(true);
-      if (nameProblems(problems).length > 0) nameBox.current?.focus();
-      return;
-    }
+    if (!check.ready()) return;
     setThen(next);
     save.mutate(draft);
   };
@@ -267,21 +220,13 @@ export function PromptEditorRoute({
         <div className={`${editorSurface} flex min-w-0 flex-col gap-4`}>
           <div className="flex max-w-[80ch] flex-wrap items-start gap-4">
             <div data-tour="prompt-name" className="min-w-[min(100%,240px)] flex-1">
-              <Field
-                label="Name"
-                {...(named.length === 0
-                  ? {}
-                  : { error: named.map((problem) => problem.message).join(" ") })}
-              >
+              <Field label="Name" {...check.nameField}>
                 <Input
-                  ref={nameBox}
+                  {...check.nameInput}
                   value={draft.name}
                   placeholder={kindNameExample(draft.kind)}
                   onChange={(event) => {
                     edit({ ...draft, name: event.target.value }, "name");
-                  }}
-                  onBlur={() => {
-                    if (nameEmpty) setNameLeft(true);
                   }}
                 />
               </Field>
@@ -426,7 +371,7 @@ export function PromptEditorRoute({
             body={draft.body}
             lint={lint}
             lintId={lintId}
-            warnings={warnings}
+            warnings={check.warnings}
             place={draft.kind}
             bodyId={bodyId}
             onChange={editBody}

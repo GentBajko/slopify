@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 import type { CatalogueStore } from "../../catalog/store.js";
 import { modelFields } from "../../catalog/validate.js";
+import { sha256 } from "../../kernel/hash.js";
 import { admit, type FieldError } from "../admission/rules.js";
 import {
   brandedForm,
@@ -187,7 +187,7 @@ export function resolveReviewInputs(
         field: "subtitles.fontId",
         message: "This font was deleted. Choose another font.",
       });
-    else fontHash = createHash("sha256").update(readFileSync(font.path)).digest("hex");
+    else fontHash = sha256(readFileSync(font.path));
   }
   if (fields.length) return reviewRefusal(view, fields);
   const estimates = runs.map((run) => estimateRun(run.draft, run.rendered, words.data, captured));

@@ -1,6 +1,6 @@
 import type { PostingPlan } from "@app/slices/studio/plan-model.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { readPostingPlan, saveAutoComment, saveLeadHours, savePostingPlan } from "@/api";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
@@ -11,7 +11,7 @@ import { LoadFailed, LoadingBlock } from "@/components/kit/query-state";
 import { SectionHead } from "@/components/kit/section-head";
 import { Switch } from "@/components/kit/switch";
 import { useToast } from "@/components/kit/toast";
-import { SavedTick, savedTickMs } from "@/components/saved-tick";
+import { SavedTick, useSavedTick } from "@/components/saved-tick";
 import { keys } from "@/queries";
 import { schedulesQuery } from "@/schedules/api";
 
@@ -151,12 +151,7 @@ function LeadTime({
   readonly onSave: (hours: number, done: () => void) => void;
 }): ReactElement {
   const [typed, setTyped] = useState<string | undefined>(undefined);
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), savedTickMs);
-    return () => clearTimeout(timer);
-  }, [saved]);
+  const [saved, setSaved] = useSavedTick();
   const value = typed ?? String(stored);
   const hours = Number(value.trim());
   const problem =

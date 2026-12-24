@@ -1,8 +1,9 @@
+import { listOf } from "@app/kernel/words.js";
 import type { StudioView } from "@app/slices/template-studio/schema.js";
 import type { ReactElement } from "react";
 import { TextLink } from "@/components/kit/link";
 import { DataTable } from "@/components/kit/stats";
-import { usd } from "@/lib/format";
+import { capitalised, plural, usd } from "@/lib/format";
 
 type Cost = NonNullable<StudioView["schedule"]["cost"]>;
 
@@ -67,9 +68,7 @@ export function ScheduleSection({ view }: { readonly view: StudioView }): ReactE
 // "about 30 runs": a month's runs are an average, said whole.
 const runsWord = (runs: number): string => {
   const whole = Math.round(runs);
-  return whole === 0
-    ? "less than one run"
-    : `about ${String(whole)} ${whole === 1 ? "run" : "runs"}`;
+  return whole === 0 ? "less than one run" : `about ${plural(whole, "run")}`;
 };
 
 // What the schedules cost a month: the active ones now, and the paused ones once resumed (a
@@ -80,12 +79,12 @@ function costWords(cost: Cost): string {
     cost.unknown === 0
       ? ""
       : cost.unpriced.length === 0
-        ? ` ${String(cost.unknown)} ${cost.unknown === 1 ? "step has" : "steps have"} no known price and ${cost.unknown === 1 ? "isn't" : "aren't"} counted.`
+        ? ` ${plural(cost.unknown, "step has", "steps have")} no known price and ${cost.unknown === 1 ? "isn't" : "aren't"} counted.`
         : ` Not counted, with no known price: ${listOf(cost.unpriced)}.`;
   // "About $4.35 a month at most", or with steps left out, "At least $6.08 a month".
   const sum = (high: number) =>
     cost.unknown === 0 ? `about ${usd(high)} a month at most` : `at least ${usd(high)} a month`;
-  const active = `${capital(sum(cost.high))}, for ${runsWord(cost.runs)}.`;
+  const active = `${capitalised(sum(cost.high))}, for ${runsWord(cost.runs)}.`;
   const { paused } = cost;
   if (paused.schedules === 0) return `${active}${unpriced}`;
   const resumed = `${sum(paused.high)}, for ${runsWord(paused.runs)}`;
@@ -96,11 +95,4 @@ function costWords(cost: Cost): string {
         : `${String(paused.schedules)} paused schedules use this template: nothing runs while they are paused. Resumed, ${resumed}.`
     }${unpriced}`;
   return `${active} ${paused.schedules === 1 ? "1 paused schedule" : `${String(paused.schedules)} paused schedules`} would add ${resumed}, once resumed.${unpriced}`;
-}
-
-const capital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-
-function listOf(names: readonly string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
 }

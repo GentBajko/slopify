@@ -4,13 +4,12 @@ import { DownloadIcon } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { Button } from "@/components/kit/button";
 import { useCommand } from "@/components/kit/command-palette";
-import { ConfirmDialog } from "@/components/kit/dialog";
 import { FileLink } from "@/components/kit/link";
 import { MediaFrame } from "@/components/kit/media";
 import type { BodyProps } from "./body.js";
 import { frameAspect } from "./body-images.js";
-import { confirmationFor } from "./confirmations.js";
 import { useOutputChange } from "./output-change.js";
+import { OutputChangeDialog } from "./output-change-dialog.js";
 import type { Review } from "./review-api.js";
 import { TileMore } from "./review-image-actions.js";
 import { ReviewActions, ReviewChip } from "./review-verdict.js";
@@ -90,16 +89,6 @@ export function ThumbnailTile({
     run: () => change.act("regenerate-image"),
   });
   const flagged = review !== undefined && !review.passed && review.action === null;
-  const copy =
-    change.asking === undefined || output === undefined
-      ? undefined
-      : confirmationFor({
-          kind: change.asking,
-          outputId: output.id,
-          now: change.now,
-          thumbnail: true,
-          price: change.price,
-        });
 
   return (
     <>
@@ -176,16 +165,11 @@ export function ThumbnailTile({
           portrait={project.format === "9:16"}
         />
       )}
-      <ConfirmDialog
-        open={change.asking !== undefined}
-        tone="primary"
-        title={copy?.title ?? ""}
-        consequence={copy?.consequence ?? ""}
-        confirmLabel={copy?.verb ?? ""}
-        cancelLabel="Keep it"
+      <OutputChangeDialog
+        change={change}
+        outputId={output?.id}
+        thumbnail
         pending={actions.pending}
-        onConfirm={change.confirm}
-        onCancel={change.dismiss}
       />
     </>
   );

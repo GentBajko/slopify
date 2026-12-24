@@ -26,6 +26,7 @@ import { Input } from "@/components/kit/field";
 import { helpScope } from "@/components/kit/info-tip";
 import { Segmented, Switch } from "@/components/kit/switch";
 import { SceneKeywordRows, sceneKeywordUses } from "@/components/scene-keyword-rows";
+import { convertRate } from "@/play/image-scale";
 import { AmbientBedControls } from "@/video/ambient-bed-controls";
 import { LoudnessControls, type LoudnessValue } from "@/video/loudness-controls";
 import {
@@ -270,7 +271,7 @@ export function EditImageScale({
               { value: "minutes", label: "Every N minutes" },
               { value: "hour", label: "N per hour" },
             ]}
-            onChange={(every) => set({ every, value: convert(form.value, form.every, every) })}
+            onChange={(every) => set({ every, value: convertRate(form.value, form.every, every) })}
           />
           {form.every === "minutes" ? <span>One image every</span> : null}
           <Input
@@ -309,14 +310,6 @@ function perHourOf(form: { readonly every: Every; readonly value: string }): num
       ? perHourFromMinutes(typed)
       : undefined;
   return typed >= imagesPerHourMin && typed <= imagesPerHourMax ? typed : undefined;
-}
-
-// Switching how the rate is given keeps the rate: every 5 minutes is 12 per hour.
-function convert(value: string, from: Every, to: Every): string {
-  if (from === to) return value;
-  const typed = Number(value.trim());
-  if (value.trim() === "" || !Number.isFinite(typed) || typed <= 0) return value;
-  return String(Math.round((60 / typed) * 100) / 100);
 }
 
 // Images → Scenes from the article in Edit project; saving remakes the images with their own

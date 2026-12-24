@@ -26,6 +26,7 @@ import { type CaptionSpeakers, speakerColour } from "../voices/palette.js";
 import { speakerPanelEvents, usesSpeakerPanel } from "../voices/panel.js";
 import { panelPortraits } from "../voices/portraits.js";
 import { attributeWords, type SpeakerWord } from "../voices/timing.js";
+import { youtubeTimestamp } from "../youtube/timestamps.js";
 import { narrationRetryLimit, requestNarrationRetry } from "./narration-retry.js";
 import type { ExportExecutionDeps } from "./runtime-export.js";
 import {
@@ -463,21 +464,21 @@ export function describeMismatch(
   const chunk = at === -1 ? undefined : chunks[at];
   const where =
     chunk === undefined
-      ? `${clock(mismatch.at)} into the ${segment} narration`
-      : `${clock(mismatch.at)} into the ${segment} narration, in narration chunk ${String(at + 1)} of ${String(chunks.length)} (it starts "${opening(chunk.spokenText)}")`;
+      ? `${youtubeTimestamp(mismatch.at)} into the ${segment} narration`
+      : `${youtubeTimestamp(mismatch.at)} into the ${segment} narration, in narration chunk ${String(at + 1)} of ${String(chunks.length)} (it starts "${opening(chunk.spokenText)}")`;
   const expected = mismatch.expected === "" ? "the end of the text" : `"${mismatch.expected}…"`;
   const heard = mismatch.heard === "" ? "no more speech" : `"${mismatch.heard.toLowerCase()}…"`;
   const stopped = `Captions stopped matching the audio at ${where}. The text expected ${expected} but the audio has ${heard}`;
   if (retry !== undefined) {
     const n = String(retry.chunk);
     return retry.try === undefined
-      ? `${stopped} Slopify already recorded narration chunk ${n} again ${String(narrationRetryLimit)} times and the audio still doesn't match there, so the voice probably reads something its own way (a year, an abbreviation or a name). Listen at ${clock(mismatch.at)}: if words are missing or wrong, reword that sentence in narration chunk ${n} in ${editSettings.narration}, save, then Continue the run. If it says them right, use Download diagnostics in Settings and report it.`
+      ? `${stopped} Slopify already recorded narration chunk ${n} again ${String(narrationRetryLimit)} times and the audio still doesn't match there, so the voice probably reads something its own way (a year, an abbreviation or a name). Listen at ${youtubeTimestamp(mismatch.at)}: if words are missing or wrong, reword that sentence in narration chunk ${n} in ${editSettings.narration}, save, then Continue the run. If it says them right, use Download diagnostics in Settings and report it.`
       : `${stopped} The voice probably skipped or garbled words there, so Slopify is recording narration chunk ${n} again by itself (try ${String(retry.try)} of ${String(narrationRetryLimit)}) and carries on with the video when it's done. If this message is still here in a few minutes, make narration chunk ${n} again in ${editSettings.narration}, then Continue the run.`;
   }
   const fix =
     chunk === undefined
-      ? `Listen at ${clock(mismatch.at)}: if words are missing or wrong, make that part again in ${editSettings.narration}, then Continue the run.`
-      : `Listen at ${clock(mismatch.at)}: if words are missing or wrong, make narration chunk ${String(at + 1)} again in ${editSettings.narration}, then Continue the run.`;
+      ? `Listen at ${youtubeTimestamp(mismatch.at)}: if words are missing or wrong, make that part again in ${editSettings.narration}, then Continue the run.`
+      : `Listen at ${youtubeTimestamp(mismatch.at)}: if words are missing or wrong, make narration chunk ${String(at + 1)} again in ${editSettings.narration}, then Continue the run.`;
   // A voice that reads a year, an abbreviation or a name its own way reads it the same way
   // again, so a remake would cost a chunk and fail here once more.
   const same =
@@ -496,16 +497,6 @@ function comparable(text: string): string {
 
 function opening(text: string): string {
   return text.trim().split(/\s+/).slice(0, 6).join(" ");
-}
-
-function clock(seconds: number): string {
-  const whole = Math.floor(seconds);
-  const hours = Math.floor(whole / 3600);
-  const minutes = Math.floor((whole % 3600) / 60);
-  const rest = String(whole % 60).padStart(2, "0");
-  return hours > 0
-    ? `${String(hours)}:${String(minutes).padStart(2, "0")}:${rest}`
-    : `${String(minutes)}:${rest}`;
 }
 
 function captionVoices(config: RunConfig): VoicesSettings | undefined {

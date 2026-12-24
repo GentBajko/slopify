@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { PlayDraftDocument } from "@app/slices/play-drafts/model.js";
 import { sectionLabel, type TemplateSection } from "@app/slices/template-studio/model.js";
 import type { StudioView } from "@app/slices/template-studio/schema.js";
@@ -126,7 +127,7 @@ function Studio({
     } catch (error) {
       setStatus({
         tone: "error",
-        text: `The samples weren't asked for: ${error instanceof Error ? error.message : String(error)} Press Make sample again.`,
+        text: `The samples weren't asked for: ${errorText(error)} Press Make sample again.`,
       });
     } finally {
       setMaking(false);

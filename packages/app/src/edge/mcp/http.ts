@@ -1,3 +1,4 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -37,8 +38,24 @@ export function originAllowed(origin: string | undefined, host: string | undefin
   return hostname === (host.includes(":") ? `[${host}]` : host);
 }
 
-function rpcError(c: Context, status: ContentfulStatusCode, message: string): Response {
+export function rpcError(c: Context, status: ContentfulStatusCode, message: string): Response {
   return c.json({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }, status);
+}
+
+// One request answered by a server of its own: with no sessionIdGenerator the transport keeps
+// no session.
+export async function answerOnce(
+  server: McpServer,
+  request: Request,
+  body: unknown,
+): Promise<Response> {
+  const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
+  await server.connect(transport);
+  try {
+    return await transport.handleRequest(request, { parsedBody: body });
+  } finally {
+    await server.close();
+  }
 }
 
 function initializes(body: unknown): boolean {
@@ -97,17 +114,7 @@ export function mcpRoutes(routeDeps: McpRouteDeps): Hono {
             );
           }
           if (initializes(body)) recordAgentConnection(deps.db, deps.clock.now().toISOString());
-          const server = createMcpServer(deps);
-          // No sessionIdGenerator: stateless, one transport per request.
-          const transport = new WebStandardStreamableHTTPServerTransport({
-            enableJsonResponse: true,
-          });
-          await server.connect(transport);
-          try {
-            return await transport.handleRequest(c.req.raw, { parsedBody: body });
-          } finally {
-            await server.close();
-          }
+          return answerOnce(createMcpServer(deps), c.req.raw, body);
         },
       )
       .on(["GET", "DELETE"], "/", (c) =>

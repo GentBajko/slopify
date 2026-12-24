@@ -1,9 +1,10 @@
 import type { StageKind } from "@app/kernel/pipeline.js";
+import { listOf } from "@app/kernel/words.js";
 import type { CostEstimate } from "@app/slices/estimate/index.js";
 import type { PlayReview } from "@app/slices/play-drafts/model.js";
 import type { ReactElement } from "react";
 import { Fold } from "@/components/kit/fold";
-import { usd } from "@/lib/format";
+import { plural, usd } from "@/lib/format";
 import { stageWords } from "@/lib/stage-words";
 import { checkpointOptions, pauseLabel } from "./checkpoints";
 import type { PlayFormState } from "./state";
@@ -88,13 +89,10 @@ export function RunReview({
       <p className="m-0 font-semibold">{headline}</p>
       {unpriced.length > 0 ? (
         <p className="m-0 text-small text-ink-2">
-          {listed(unpriced)}: price not known, so not counted.
+          {listOf(unpriced)}: price not known, so not counted.
         </p>
       ) : null}
-      <Fold
-        summary="Cost by stage"
-        state={`${rows.length} ${rows.length === 1 ? "stage" : "stages"}`}
-      >
+      <Fold summary="Cost by stage" state={`${plural(rows.length, "stage")}`}>
         <div className="flex flex-col gap-2 pb-2">
           {onPlan ? (
             <p className="m-0 text-small text-ink-2">
@@ -155,9 +153,4 @@ export function estimateHeadline(estimates: readonly CostEstimate[]): string {
 }
 function money(low: number, high: number): string {
   return low === high ? usd(low) : `${usd(low)} – ${usd(high)}`;
-}
-// "a, b and c".
-function listed(parts: readonly string[]): string {
-  if (parts.length <= 1) return parts[0] ?? "";
-  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""}`;
 }

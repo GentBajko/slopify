@@ -8,7 +8,7 @@ import { type RecoveryResult, recoveryResultSchema } from "@app/slices/rebuild/r
 import type { SubtitleConfig } from "@app/slices/subtitles/model.js";
 import type { Api, ProjectBody } from "@/api";
 import { fileUrl } from "@/api";
-import { errorOf, problemOf, readText, unrecognised } from "@/http";
+import { errorOf, jsonRequest, problemOf, readText, unrecognised } from "@/http";
 
 // Control responses may be replayed receipts for an older revision. Callers refetch
 // the current project instead of publishing these projections into the current cache.
@@ -104,11 +104,10 @@ export async function updateProviders(
   choices: ProviderChanges,
 ): Promise<ActionResult> {
   return acted(
-    await api.fetch(`${api.origin}/api/projects/${encodeURIComponent(projectId)}/providers`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(choices),
-    }),
+    await api.fetch(
+      `${api.origin}/api/projects/${encodeURIComponent(projectId)}/providers`,
+      jsonRequest("PATCH", choices),
+    ),
   );
 }
 
@@ -118,11 +117,10 @@ export async function updateSubtitles(
   subtitles: SubtitleConfig,
 ): Promise<ActionResult> {
   return acted(
-    await api.fetch(`${api.origin}/api/projects/${encodeURIComponent(projectId)}/subtitles`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(subtitles),
-    }),
+    await api.fetch(
+      `${api.origin}/api/projects/${encodeURIComponent(projectId)}/subtitles`,
+      jsonRequest("PATCH", subtitles),
+    ),
   );
 }
 
@@ -132,11 +130,10 @@ export async function saveArticle(
   markdown: string,
 ): Promise<ActionResult> {
   return acted(
-    await api.fetch(`${api.origin}/api/projects/${encodeURIComponent(projectId)}/article`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ markdown }),
-    }),
+    await api.fetch(
+      `${api.origin}/api/projects/${encodeURIComponent(projectId)}/article`,
+      jsonRequest("PUT", { markdown }),
+    ),
   );
 }
 
@@ -191,11 +188,10 @@ async function controlRun(
 ): Promise<ActionResult> {
   const body = revisionControlSchema.parse(input);
   return acted(
-    await api.fetch(`${api.origin}/api/projects/${encodeURIComponent(projectId)}/${kind}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }),
+    await api.fetch(
+      `${api.origin}/api/projects/${encodeURIComponent(projectId)}/${kind}`,
+      jsonRequest("POST", body),
+    ),
   );
 }
 
@@ -207,11 +203,7 @@ async function recoveryRun(
 ): Promise<RecoveryActionResult> {
   const response = await api.fetch(
     `${api.origin}/api/projects/${encodeURIComponent(projectId)}/${path}`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(revisionControlSchema.parse(input)),
-    },
+    jsonRequest("POST", revisionControlSchema.parse(input)),
   );
   if (response.ok) {
     const result = recoveryResultSchema.parse(await response.json());

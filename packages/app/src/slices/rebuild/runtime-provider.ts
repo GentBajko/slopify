@@ -201,19 +201,9 @@ export async function executeProviderRecipe(
           : index === undefined
             ? "Image"
             : `Image ${String(index)}`;
-    const softened = await softenIfAsked(deps, context, wrapped, piece, input.prompt, label);
-    if (softened === "held") return "held";
-    const prompt = softened ?? input.prompt;
-    const image = await wrapped.image(
-      imageCall(deps, context.work.projectId, { ...input, prompt }, label),
-    );
-    if (!image.ok) return "held";
-    const asset = writeAsset(
-      deps,
-      context.work.projectId,
-      image.value.mime === "image/jpeg" ? "image.jpg" : "image.png",
-      image.value.bytes,
-    );
+    const drawn = await drawPicture(deps, context, wrapped, piece, input, label, "image");
+    if (drawn === "held") return "held";
+    const { asset, prompt } = drawn;
     const output = preparedResult(
       deps,
       context,
@@ -246,7 +236,7 @@ export async function executeProviderRecipe(
       workId: context.work.workId,
       workPieceId: piece.id,
     });
-    if (softened !== undefined) clearSoftening(deps.db, context.work.projectId, [piece.key]);
+    if (drawn.softened) clearSoftening(deps.db, context.work.projectId, [piece.key]);
     deps.count?.(
       "stage.completed",
       {
@@ -264,8 +254,7 @@ export async function executeProviderRecipe(
 
 // Soften and retry (`soften.ts`): the project's AI model rewords a refused image prompt
 // before the image is drawn again. Undefined when nobody asked, or the project has no model.
-// A short's stills are drawn in `runtime-shorts.ts`, which asks the same way.
-export async function softenIfAsked(
+async function softenIfAsked(
   deps: ProviderExecutionDeps,
   context: StageContext,
   providers: StageProviders,
@@ -289,6 +278,39 @@ export async function softenIfAsked(
         : undefined,
   });
   return answer.ok ? softenedPrompt(answer.value.text) : "held";
+}
+
+// Draws a step's picture and keeps the file, from the prompt as written or as softened. Held
+// while the provider can't draw it now.
+export async function drawPicture(
+  deps: ProviderExecutionDeps,
+  context: StageContext,
+  providers: StageProviders,
+  piece: WorkPiece,
+  input: Extract<WorkPiece["input"], { readonly kind: "image" }>,
+  label: string,
+  filename: string,
+): Promise<
+  | "held"
+  | {
+      readonly asset: ReturnType<typeof writeAsset>;
+      readonly prompt: string;
+      readonly softened: boolean;
+    }
+> {
+  const { projectId } = context.work;
+  const softened = await softenIfAsked(deps, context, providers, piece, input.prompt, label);
+  if (softened === "held") return "held";
+  const prompt = softened ?? input.prompt;
+  const made = await providers.image(imageCall(deps, projectId, { ...input, prompt }, label));
+  if (!made.ok) return "held";
+  const { mime, bytes } = made.value;
+  const extension = mime === "image/jpeg" ? "jpg" : "png";
+  return {
+    asset: writeAsset(deps, projectId, `${filename}.${extension}`, bytes),
+    prompt,
+    softened: softened !== undefined,
+  };
 }
 
 function checkAnswer(piece: WorkPiece, answer: LlmAnswer): string | undefined {

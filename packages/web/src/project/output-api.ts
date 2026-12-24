@@ -3,7 +3,7 @@ import { addedOutputPreviewSchema, addedOutputSchema } from "@app/slices/outputs
 import type { z } from "zod";
 import type { Api } from "@/api";
 import { fileUrl } from "@/api";
-import { refusable } from "@/http";
+import { jsonRequest, refusable } from "@/http";
 import { revisionFileUrl } from "./revision-api.js";
 
 export type AddedOutputPreview = z.infer<typeof addedOutputPreviewSchema>;
@@ -28,11 +28,7 @@ async function post<T>(
 ): Promise<OutputReply<T>> {
   const response = await api.fetch(
     `${api.origin}/api/projects/${encodeURIComponent(projectId)}${suffix}`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    },
+    jsonRequest("POST", body),
   );
   const result = await refusable(response, schema);
   if (result.ok) return result;

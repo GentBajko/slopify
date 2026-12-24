@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import type { Clock } from "../../kernel/clock.js";
 import { fingerprint } from "../../kernel/runner/work.js";
+import { plural } from "../../kernel/words.js";
 import type { Actor } from "../agents/model.js";
 import { actors } from "../agents/model.js";
 import { deleteSetting, readJsonSetting, readSetting, writeSetting } from "../settings/repo.js";
@@ -127,7 +128,7 @@ function conflictDetail(current: LibraryPronunciations, version: string | undefi
         ? " by the assistant"
         : "";
   const when = current.savedAt === undefined ? "" : ` at ${current.savedAt}`;
-  const names = `${String(current.terms)} ${current.terms === 1 ? "name" : "names"}`;
+  const names = `${plural(current.terms, "name")}`;
   return version === undefined
     ? `The list has ${names} already, saved${who}${when}. Read it first and send your save with the version it gives, so this one does not replace what is there.`
     : `The list changed since this save was prepared: it has ${names} now, saved${who}${when}. Read it again and save with the version it gives; on the page, Save mine anyway keeps what is on screen.`;

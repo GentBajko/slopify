@@ -27,7 +27,7 @@ import {
 } from "@app/slices/revisions/schema.js";
 import { z } from "zod";
 import type { Api } from "@/api";
-import { refusable } from "@/http";
+import { jsonRequest, refusable } from "@/http";
 export interface RevisionRefusal {
   readonly ok: false;
   readonly reason: string;
@@ -57,13 +57,7 @@ async function request<T>(
 ): Promise<RevisionReply<T>> {
   const response = await api.fetch(
     `${api.origin}/api/projects/${encodeURIComponent(projectId)}${suffix}`,
-    body === undefined
-      ? { method: "GET" }
-      : {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        },
+    body === undefined ? { method: "GET" } : jsonRequest("POST", body),
   );
   return responseOf(response, schema);
 }

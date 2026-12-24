@@ -355,3 +355,49 @@ export function settledRecipe(
 export function selectedReference(value: ManifestOutput | ManifestPiece): boolean {
   return !("selected" in value) || value.selected === true;
 }
+
+// What the finished step answered for this request, as it was saved. The request carries the
+// model's thinking settings from the catalogue, which a plan without a catalogue has not got,
+// so either fingerprint matches.
+export function savedAnswer(
+  context: RecipeContext,
+  value: ResolvedWorkRecipe,
+  options: { readonly token?: string | null } = {},
+): unknown {
+  const logical =
+    context.catalogue === undefined || value.input.kind !== "llm"
+      ? value.fingerprint
+      : recipe(
+          { content: context.content },
+          value.key,
+          value.stage,
+          { ...value.input, thinkingConfig: null },
+          value.dependsOn,
+          options,
+        ).fingerprint;
+  const payload = context.manifest.pieces.find(
+    (row) =>
+      row.key === value.key &&
+      selectedReference(row) &&
+      row.piece.state === "done" &&
+      (row.fingerprint === value.fingerprint || row.fingerprint === logical),
+  )?.piece.payload;
+  return payload === undefined || payload === null ? undefined : JSON.parse(payload);
+}
+
+// A narration part that can't be made: the step waits, and `reason` is said where it is planned.
+export function refusedAudio(
+  context: RecipeContext,
+  logicalKey: string,
+  dependsOn: readonly string[],
+  reason: string,
+): ResolvedWorkRecipe {
+  return recipe(
+    context,
+    `${logicalKey}:1`,
+    "audio",
+    { kind: "deferred", version: 1, operation: "resolve-revision-recipe", template: reason },
+    dependsOn,
+    { unresolved: true, refusal: reason },
+  );
+}

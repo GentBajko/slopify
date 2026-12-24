@@ -26,6 +26,7 @@ import { Fold } from "@/components/kit/fold";
 import { helpScope } from "@/components/kit/info-tip";
 import { Segmented } from "@/components/kit/switch";
 import { Picker } from "@/components/ui/picker";
+import { plural } from "@/lib/format";
 import { promptsQuery, providersQuery } from "@/queries";
 import { usePlaySession } from "./draft-context";
 import { ServiceGroup } from "./service-group";
@@ -156,9 +157,7 @@ export function ReviewSettings({
       : value.provider === ""
         ? undefined
         : `Checked by ${checkerName}`,
-    on.length === 0
-      ? undefined
-      : `${String(on.length)} ${on.length === 1 ? "stage" : "stages"} checked`,
+    on.length === 0 ? undefined : `${plural(on.length, "stage")} checked`,
   ]
     .filter((part) => part !== undefined)
     .join(", ");

@@ -450,3 +450,17 @@ function valuesFor(
   }
   return kept;
 }
+
+// The form without one uploaded file.
+export function withoutUpload(form: PlayFormState, kind: UploadSlot, key: string): PlayFormState {
+  return {
+    ...form,
+    provided:
+      kind === "images"
+        ? {
+            ...form.provided,
+            images: form.provided.images.filter((image) => image.key !== key),
+          }
+        : { ...form.provided, [kind]: undefined },
+  };
+}

@@ -3,7 +3,7 @@ import { type ReactElement, useState } from "react";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { FileLink } from "@/components/kit/link";
-import { copyText } from "@/fixes/fix-actions";
+import { copyText } from "@/lib/clipboard";
 
 // A failed step's own words, folded, with what support needs one press away: the words on the
 // clipboard, and the app's diagnostics file.

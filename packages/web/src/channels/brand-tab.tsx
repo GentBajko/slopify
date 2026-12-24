@@ -14,6 +14,7 @@ import { Fold } from "@/components/kit/fold";
 import { SectionHead } from "@/components/kit/section-head";
 import { useToast } from "@/components/kit/toast";
 import { LanguageSelect } from "@/language/language-select";
+import { plural } from "@/lib/format";
 import { contrastWarning, hexProblem, parseHex } from "@/lib/hex-colour";
 import { limitCount } from "@/lib/limit-count";
 import { documentThemesQuery, entriesQuery, keys } from "@/queries";
@@ -288,11 +289,7 @@ export function BrandTab({
       <div className="flex flex-col gap-2 border-t border-line pt-4">
         <Fold
           summary="Channel links"
-          state={
-            links.length === 0
-              ? "None yet"
-              : `${String(links.length)} ${links.length === 1 ? "link" : "links"}`
-          }
+          state={links.length === 0 ? "None yet" : `${plural(links.length, "link")}`}
           remember="channel.links"
         >
           <div className="pt-3 pb-2">
@@ -302,9 +299,7 @@ export function BrandTab({
         <Fold
           summary="Posting"
           state={`AI disclosure ${aiDisclosureLabels[disclosure]} · X ${xTierLabels[posting.xTier]} · ${
-            accounts === 0
-              ? "no accounts"
-              : `${String(accounts)} ${accounts === 1 ? "account" : "accounts"}`
+            accounts === 0 ? "no accounts" : `${plural(accounts, "account")}`
           }`}
           remember="channel.posting"
         >

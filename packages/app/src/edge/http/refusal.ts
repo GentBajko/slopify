@@ -47,3 +47,10 @@ export async function jsonBody(c: Context): Promise<unknown> {
     return undefined;
   }
 }
+
+export function unknownProject(c: Context): Response {
+  return problem(c, {
+    status: 404,
+    detail: "This project no longer exists. Go back to Projects and open it again.",
+  });
+}

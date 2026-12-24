@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import { readinessIsUsable } from "@app/kernel/ports/model.js";
 import { type KeyGuide, keyGuides } from "@app/slices/settings/key-guides.js";
 import type { KeyTestOutcome } from "@app/slices/settings/key-test.js";
@@ -29,7 +30,7 @@ import { SectionHead } from "@/components/kit/section-head";
 import { Status, type Tone } from "@/components/kit/status";
 import { CliProviderDetail, cliState, ServiceAbout } from "@/components/provider-cli";
 import { testKey } from "@/components/provider-upkeep-api";
-import { SavedTick, savedTickMs } from "@/components/saved-tick";
+import { SavedTick, useSavedTick } from "@/components/saved-tick";
 import { SecretInput } from "@/components/secret-input";
 import { localState, SystemVoiceDetail } from "@/components/system-voices";
 import { cn } from "@/lib/utils";
@@ -511,7 +512,7 @@ function KeyDetail({
 
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useSavedTick();
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const [asking, setAsking] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -528,7 +529,7 @@ function KeyDetail({
     try {
       setTested(await testKey(api, provider.id, pasted === "" ? undefined : pasted));
     } catch (cause) {
-      setFailure(cause instanceof Error ? cause.message : String(cause));
+      setFailure(errorText(cause));
     } finally {
       setTesting(false);
     }
@@ -549,7 +550,7 @@ function KeyDetail({
       setTested(undefined);
       await queryClient.invalidateQueries({ queryKey: keys.providers });
     } catch (cause) {
-      setFailure(cause instanceof Error ? cause.message : String(cause));
+      setFailure(errorText(cause));
     } finally {
       setSaving(false);
     }
@@ -567,19 +568,6 @@ function KeyDetail({
       setFailure(cause.message);
     },
   });
-
-  // The tick sits beside Save for 2 s.
-  useEffect(() => {
-    if (!saved) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setSaved(false);
-    }, savedTickMs);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [saved]);
 
   const described = [hasKey ? storedId : undefined, tested === undefined ? undefined : testId]
     .filter((id) => id !== undefined)

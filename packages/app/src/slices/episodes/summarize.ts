@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import type { Clock } from "../../kernel/clock.js";
 import { errorText } from "../../kernel/errors.js";
 import type { ProjectEvent } from "../../kernel/events.js";
+import { sha256 } from "../../kernel/hash.js";
 import type { Log } from "../../kernel/log.js";
 import type { Paths } from "../../kernel/paths.js";
 import type { Message } from "../../kernel/ports/llm.js";
@@ -114,9 +114,7 @@ async function summarize(
   if (existing?.source === "edited") return "edited";
   const article = articleText(deps, projectId);
   if (article === undefined) return "no-article";
-  const recipe = createHash("sha256")
-    .update(JSON.stringify([promptVersion, project.title, article]))
-    .digest("hex");
+  const recipe = sha256(JSON.stringify([promptVersion, project.title, article]));
   if (existing?.recipe === recipe) return "unchanged";
   const choice = llmOf(project.config);
   if (choice === undefined) {

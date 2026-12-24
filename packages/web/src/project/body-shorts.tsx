@@ -17,6 +17,7 @@ import { FileLink, TextLink } from "@/components/kit/link";
 import { MediaFrame, MediaGrid } from "@/components/kit/media";
 import { Player } from "@/components/kit/player";
 import { Switch } from "@/components/kit/switch";
+import { copyText } from "@/lib/clipboard";
 import type { BodyProps } from "./body.js";
 import { outputsOf, roleOf } from "./body.js";
 import { knownVideoLink, useProjectVideos } from "./on-youtube.js";
@@ -109,21 +110,17 @@ export function ShortsBlock({ stage, project, outputs }: Omit<BodyProps, "action
       text: `Couldn't copy short ${String(clip.number)}. Select its text and copy it.`,
       tone: "error" as const,
     };
-    if (!navigator.clipboard) {
-      setStatus(failed);
-      return;
-    }
-    void navigator.clipboard.writeText(text).then(
-      () =>
-        setStatus(
-          linked
+    void copyText(text).then((copied) =>
+      setStatus(
+        !copied
+          ? failed
+          : linked
             ? { text: `Copied short ${String(clip.number)} for YouTube.`, tone: "success" }
             : {
                 text: `Copied short ${String(clip.number)}. Its last line reads ${fullVideoPlaceholder} until you add the full video's link.`,
                 tone: "warning",
               },
-        ),
-      () => setStatus(failed),
+      ),
     );
   };
   return (

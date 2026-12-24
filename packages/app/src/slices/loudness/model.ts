@@ -15,6 +15,7 @@
 // it was, and every recipe leaves it out of its fingerprint then.
 
 import { createRows, editSettings } from "../../kernel/ports/settings-places.js";
+import { plural } from "../../kernel/words.js";
 
 export interface LoudnessSettings {
   // The long video's and the shorts' integrated loudness, in LUFS.
@@ -214,7 +215,7 @@ export function spreadOf(values: readonly number[]): number {
 }
 
 export function reportText(report: LoudnessReport): string {
-  const pieces = `${String(report.pieces)} ${report.pieces === 1 ? "piece" : "pieces"}`;
+  const pieces = `${plural(report.pieces, "piece")}`;
   const skipped =
     report.skipped === 0
       ? ""

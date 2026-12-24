@@ -3,6 +3,7 @@ import type { Log } from "../../kernel/log.js";
 import type { Paths } from "../../kernel/paths.js";
 import { projectExists } from "../admission/repo.js";
 import type { DraftReviewDeps, PlayDraftDocument } from "../play-drafts/model.js";
+import { templateGone } from "../project-templates/gone.js";
 import { templateById } from "../project-templates/repo.js";
 import { currentRevisionId } from "../revisions/repo.js";
 import { getRevisionView } from "../revisions/view.js";
@@ -79,8 +80,7 @@ export async function getAnatomy(
     return {
       ok: false,
       reason: "not-found",
-      message:
-        "This template no longer exists; it may have been deleted. Go to Templates to see your templates.",
+      message: templateGone,
     };
   const record = sampleOf(deps.db, id);
   const fullScript = record?.fullScript ?? false;

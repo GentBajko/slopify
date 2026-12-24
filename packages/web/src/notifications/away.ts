@@ -1,6 +1,7 @@
 import { type ProjectState, projectStates } from "@app/kernel/pipeline.js";
 import type { ProjectListing } from "@app/slices/admission/model.js";
 import { waitsForPerson } from "@app/slices/admission/state-words.js";
+import { plural } from "@/lib/format";
 
 // "While you were away": what the runs did while no Slopify tab was open or in view. The page
 // keeps a snapshot of every project's state (in this browser) while it is seen; on return the
@@ -115,16 +116,14 @@ export function awaySummary(before: AwaySnapshot, now: readonly Standing[]): Awa
 export function awayMessage(summary: AwaySummary): string | undefined {
   const parts = [
     summary.finished > 0
-      ? `${String(summary.finished)} ${summary.finished === 1 ? "run finished" : "runs finished"}`
+      ? `${plural(summary.finished, "run finished", "runs finished")}`
       : undefined,
-    summary.failed > 0
-      ? `${String(summary.failed)} ${summary.failed === 1 ? "run failed" : "runs failed"}`
-      : undefined,
+    summary.failed > 0 ? `${plural(summary.failed, "run failed", "runs failed")}` : undefined,
     summary.stepsFailed > 0
-      ? `${String(summary.stepsFailed)} ${summary.stepsFailed === 1 ? "step failed" : "steps failed"} beside a wait`
+      ? `${plural(summary.stepsFailed, "step failed", "steps failed")} beside a wait`
       : undefined,
     summary.waiting > 0
-      ? `${String(summary.waiting)} ${summary.waiting === 1 ? "run waits" : "runs wait"} for you`
+      ? `${plural(summary.waiting, "run waits", "runs wait")} for you`
       : undefined,
   ].filter((part) => part !== undefined);
   if (parts.length === 0) return undefined;

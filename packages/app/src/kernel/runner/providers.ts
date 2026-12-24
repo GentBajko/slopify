@@ -15,6 +15,7 @@ import { attempt } from "./attempt.js";
 import type { AttemptStore } from "./attempt-repo.js";
 import type { StageContext } from "./index.js";
 import type { LimitGate, MeteredCall, UsageMeter } from "./meter.js";
+import { tokensOf } from "./meter.js";
 import { type ModelAccessRecorder, observed } from "./model-access.js";
 import type { ProviderQueue } from "./queue.js";
 import type { AttemptResult } from "./work.js";
@@ -261,15 +262,7 @@ export function stageProviders(
             kind: "llm",
             provider: call.provider,
             model: usage?.model ?? call.model,
-            ...(usage === null
-              ? {}
-              : {
-                  tokensIn: usage.inputTokens,
-                  tokensOut: usage.outputTokens,
-                  ...(usage.cachedInputTokens === undefined
-                    ? {}
-                    : { cachedTokens: usage.cachedInputTokens }),
-                }),
+            ...tokensOf(usage),
             wallMs: since(started),
             ...(limits === undefined ? {} : { limits }),
           });
@@ -427,15 +420,7 @@ export function stageProviders(
             images: 1,
             size: call.aspect,
             ...(call.thinking === undefined ? {} : { quality: call.thinking }),
-            ...(usage === undefined
-              ? {}
-              : {
-                  tokensIn: usage.inputTokens,
-                  tokensOut: usage.outputTokens,
-                  ...(usage.cachedInputTokens === undefined
-                    ? {}
-                    : { cachedTokens: usage.cachedInputTokens }),
-                }),
+            ...tokensOf(usage),
             wallMs: since(started),
             ...(limits === undefined ? {} : { limits }),
           });

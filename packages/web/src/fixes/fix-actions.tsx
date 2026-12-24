@@ -7,6 +7,7 @@ import { Button, type ButtonSize } from "@/components/kit/button";
 import { ButtonLink } from "@/components/kit/link";
 import { useToast } from "@/components/kit/toast";
 import { checkHealth } from "@/components/provider-upkeep-api";
+import { copyText } from "@/lib/clipboard";
 
 // The fix-it buttons (`slices/fixes/rules.ts` names the fix; this renders it): a signed-out
 // CLI gets its sign-in command to copy and a Check again that asks the CLI and, once it is
@@ -30,16 +31,6 @@ export function signInOf(report: HealthReport, fix: SignIn): SignInCheck {
 // "Codex" from "Sign in to Codex".
 function cliName(fix: SignIn): string {
   return fix.label.replace(/^Sign in to /, "");
-}
-
-export async function copyText(text: string): Promise<boolean> {
-  if (!navigator.clipboard) return false;
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 // Copy sign-in command, then Check again. `retry` runs once the CLI answers that it is signed

@@ -2,6 +2,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { dollars } from "../../kernel/words.js";
 import { liveProject } from "../admission/repo.js";
 import { defaultChannelId } from "../channels/model.js";
 import { projectChannels } from "../channels/repo.js";
@@ -101,8 +102,6 @@ export function weeklyDue(
   return { due: started && sentFor !== week, week };
 }
 
-const money = (value: number) => `$${value.toFixed(2)}`;
-
 export function weeklyNoticeText(report: WeeklyReport): NoticeText {
   const failures = report.failed.length + report.failedMore;
   const plans = report.plans
@@ -114,7 +113,7 @@ export function weeklyNoticeText(report: WeeklyReport): NoticeText {
   return {
     headline: `Slopify last week: ${report.finished === 1 ? "1 video" : `${String(report.finished)} videos`} made, ${failures === 1 ? "1 step" : `${String(failures)} steps`} failed`,
     detail: [
-      `Cost ${money(report.cost)}${report.unpriced > 0 ? ` plus ${String(report.unpriced)} calls with no known price` : ""}.`,
+      `Cost ${dollars(report.cost)}${report.unpriced > 0 ? ` plus ${String(report.unpriced)} calls with no known price` : ""}.`,
       plans.length === 0 ? "" : `Plans: ${plans.join(", ")}.`,
       named.length === 0
         ? ""

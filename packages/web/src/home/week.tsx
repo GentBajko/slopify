@@ -11,10 +11,7 @@ import { startOfWeek, type WeekSummary, weekQuery } from "./api.js";
 // rather than read as free.
 export function spentLabel(week: WeekSummary): string {
   const via = week.apiEquivalent === null ? "" : ` · ~${usd(week.apiEquivalent)} via API`;
-  const unknown =
-    week.unpriced === 0
-      ? ""
-      : ` · ${String(week.unpriced)} ${week.unpriced === 1 ? "call" : "calls"} without a price`;
+  const unknown = week.unpriced === 0 ? "" : ` · ${plural(week.unpriced, "call")} without a price`;
   const studio = week.studioCost > 0 ? ` · ${usd(week.studioCost)} of it on template samples` : "";
   return `spent${via}${unknown}${studio}`;
 }

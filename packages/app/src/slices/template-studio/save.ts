@@ -3,15 +3,18 @@ import { z } from "zod";
 import type { Clock } from "../../kernel/clock.js";
 import type { DraftReviewDeps } from "../play-drafts/model.js";
 import { playDraftDocumentSchema } from "../play-drafts/schema.js";
+import { templateGone } from "../project-templates/gone.js";
 import type { ProjectTemplate } from "../project-templates/model.js";
 import { templateById } from "../project-templates/repo.js";
 import { updateTemplate } from "../project-templates/service.js";
 import { readJsonSetting, writeSetting } from "../settings/repo.js";
-import { budgetWords } from "./budget.js";
+import { priceRefusal, unpricedSteps } from "./accept-price.js";
 import { enqueueJob } from "./jobs.js";
 import type { StudioRefusal } from "./model.js";
 import { type QuoteDeps, quoteSave, type SampleQuote } from "./quote.js";
 import { setSampleVersion } from "./repo.js";
+
+export { exceedsAcknowledged } from "./accept-price.js";
 
 // Save in the studio: the template's next version, and its sample queued at the price the
 // person saw. A price that went up since, a price unknown that wasn't accepted, or a sample
@@ -31,13 +34,6 @@ export const saveStudioSchema = z
   })
   .strict()
   .readonly();
-export type SaveStudioInput = z.infer<typeof saveStudioSchema>;
-
-// A sample may cost a little more than the person saw before it waits: a quarter more and five
-// cents. Above that, or with any price unknown that wasn't accepted, it waits to be asked again.
-export function exceedsAcknowledged(high: number, acknowledged: number): boolean {
-  return high > acknowledged * 1.25 + 0.05;
-}
 
 // Which template versions' unpriced steps are covered: the person accepted their unknown
 // prices, or the server's quote they accepted priced every step (a step the sample's rebuild
@@ -104,8 +100,6 @@ export type SaveResult =
       readonly quote?: SampleQuote | undefined;
     };
 
-const money = (value: number) => `$${value.toFixed(2)}`;
-
 export async function saveStudio(deps: SaveDeps, id: string, raw: unknown): Promise<SaveResult> {
   const parsed = saveStudioSchema.safeParse(raw);
   if (!parsed.success)
@@ -121,8 +115,7 @@ export async function saveStudio(deps: SaveDeps, id: string, raw: unknown): Prom
     return {
       ok: false,
       reason: "not-found",
-      message:
-        "This template no longer exists; it may have been deleted. Go to Templates to see your templates.",
+      message: templateGone,
     };
   const update = {
     id,
@@ -170,27 +163,13 @@ export async function saveStudio(deps: SaveDeps, id: string, raw: unknown): Prom
         message: `${quote.problem} Save keeps the change without a sample.`,
         quote,
       };
-    if (exceedsAcknowledged(quote.high, input.acknowledgedHigh))
-      return {
-        ok: false,
-        reason: "cost-changed",
-        message: `The sample now costs about ${money(quote.high)}, more than the ${money(input.acknowledgedHigh)} you saw. Press Make sample again to accept the new price.`,
-        quote,
-      };
-    if (quote.unknown > 0 && input.acknowledgedUnknown !== true)
-      return {
-        ok: false,
-        reason: "cost-changed",
-        message: `${String(quote.unknown)} ${quote.unknown === 1 ? "step of this sample has" : "steps of this sample have"} no known price. Tick that you accept unknown costs, then press Make sample again.`,
-        quote,
-      };
-    if (!quote.fits)
-      return {
-        ok: false,
-        reason: "over-budget",
-        message: `${budgetWords(quote.budget, quote, "This sample")}.`,
-        quote,
-      };
+    const refused = priceRefusal(quote, input, {
+      subject: "The sample",
+      press: "Make sample",
+      unknown: `${unpricedSteps(quote.unknown)} Tick that you accept unknown costs, then press Make sample again.`,
+      spender: "This sample",
+    });
+    if (refused !== undefined) return refused;
   }
   const saved = updateTemplate(deps.review, update);
   if (!saved.ok)
@@ -265,8 +244,7 @@ export function requestSample(
     return {
       ok: false,
       reason: "not-found",
-      message:
-        "This template no longer exists; it may have been deleted. Go to Templates to see your templates.",
+      message: templateGone,
     };
   if (head.version !== parsed.data.version)
     return {

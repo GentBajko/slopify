@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { localTimeZone } from "../../kernel/clock.js";
 import { templateById } from "../project-templates/repo.js";
 import { scheduleRows } from "../schedules/repo.js";
 import { readJsonSetting, writeSetting } from "../settings/repo.js";
@@ -25,10 +26,6 @@ const key = postingPlanKey;
 // No plan until one is made: nothing is scheduled, and Copy for YouTube Studio says so.
 export function emptyPlan(timeZone: string): PostingPlan {
   return { timeZone, rows: [] };
-}
-
-export function localTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
 // The plan as stored in Settings: the lines made before schedules had release times.

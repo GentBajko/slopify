@@ -12,6 +12,7 @@ import {
 } from "../../slices/outputs/service.js";
 import { currentRevisionId } from "../../slices/revisions/repo.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { idParam } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
 
@@ -28,7 +29,7 @@ const statuses = {
 } as const;
 
 const details: Readonly<Record<AddOutputRefusal["reason"], string>> = {
-  "no-project": "This project no longer exists. Go back to Projects to pick another.",
+  "no-project": projectGone,
   "no-revision":
     "This saved version of the project no longer exists. Reload the page, then open Add another output again.",
   conflict:

@@ -1,6 +1,7 @@
-import type { DraftReviewDeps, DraftView } from "../play-drafts/model.js";
+import type { DraftReviewDeps } from "../play-drafts/model.js";
 import { resolvePlayReview } from "../play-drafts/review.js";
 import type { PlayDraftDocument } from "../play-drafts/schema.js";
+import { unsavedDraft } from "../play-drafts/unsaved.js";
 import type { ProjectTemplate } from "../project-templates/model.js";
 import { scheduledDocument } from "../schedules/prepare.js";
 import type { ScheduleSummary } from "../schedules/schema.js";
@@ -27,15 +28,7 @@ export async function priceDocument(
   deps: DraftReviewDeps,
   document: PlayDraftDocument,
 ): Promise<RunPrice> {
-  const at = deps.clock.now().toISOString();
-  const view: DraftView = {
-    draft: { id: deps.uuid(), version: 1, createdAt: at, updatedAt: at, document },
-    attachments: [],
-    review: null,
-    pendingStart: null,
-    start: null,
-  };
-  const review = await resolvePlayReview(deps, view, { unsaved: true });
+  const review = await resolvePlayReview(deps, unsavedDraft(deps, document), { unsaved: true });
   if (!review.ok)
     return review.fields.length === 0
       ? "Create's review refused this setup. Press Make a video on the template to see why on Create."

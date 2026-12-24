@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { StudioView } from "@app/slices/template-studio/schema.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import { Button } from "@/components/kit/button";
 import { Drawer } from "@/components/kit/drawer";
 import { Field, Input } from "@/components/kit/field";
 import { Segmented, Switch } from "@/components/kit/switch";
+import { plural } from "@/lib/format";
 import { changeTopic, quoteSample, templateStudioKey } from "./api";
 import { budgetReason } from "./budget-words";
 import { samplePrice } from "./paid-sample";
@@ -98,9 +100,7 @@ function TopicDrawer({
       await client.invalidateQueries({ queryKey: templateStudioKey(view.template.id) });
       onClose();
     } catch (error) {
-      setProblem(
-        `The topic wasn't changed: ${error instanceof Error ? error.message : String(error)} Press Use this topic again.`,
-      );
+      setProblem(`The topic wasn't changed: ${errorText(error)} Press Use this topic again.`);
     } finally {
       setSaving(false);
     }
@@ -156,7 +156,7 @@ function TopicDrawer({
           <Switch
             checked={acceptUnknown}
             onChange={setAcceptUnknown}
-            label={`Accept ${String(unknown)} ${unknown === 1 ? "step" : "steps"} with no known price`}
+            label={`Accept ${plural(unknown, "step")} with no known price`}
             tip="template-studio.accept-unknown"
             tipLabel="Steps with no known price"
           />

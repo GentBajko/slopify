@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { transact } from "../../kernel/db/tx.js";
+import { templateGone } from "../project-templates/gone.js";
 import { templateById } from "../project-templates/repo.js";
 import type { FreeCheckId } from "./checks.js";
 import { gateOf } from "./gate.js";
@@ -92,9 +93,6 @@ function sentenceOf(problem: ReadyProblem): string {
   return `${problem.label}: ${problem.sentence}${fix}`;
 }
 
-const missingTemplate =
-  "This template no longer exists; it may have been deleted. Go to Templates to see your templates.";
-
 function notNewest(version: number, head: number): ReadyResult {
   return {
     ok: false,
@@ -120,7 +118,7 @@ export async function markReady(
   const { version } = parsed.data;
   const template = templateById(deps.db, templateId);
   if (template === undefined)
-    return { ok: false, reason: "not-found", message: missingTemplate, problems: [] };
+    return { ok: false, reason: "not-found", message: templateGone, problems: [] };
   if (version !== template.version) return notNewest(version, template.version);
   if (gateOf(gatesOf(deps.db, templateId), version) === "ready")
     return { ok: true, value: { version, gate: "ready", replayed: true } };
@@ -129,7 +127,7 @@ export async function markReady(
     getStudioChecks(deps, templateId),
   ]);
   if (!studio.ok || !checks.ok)
-    return { ok: false, reason: "not-found", message: missingTemplate, problems: [] };
+    return { ok: false, reason: "not-found", message: templateGone, problems: [] };
   // Read while the providers were looked up: a Save meanwhile made a newer version.
   if (studio.value.template.version !== version || checks.value.version !== version)
     return notNewest(version, Math.max(studio.value.template.version, checks.value.version));
@@ -144,7 +142,7 @@ export async function markReady(
   return transact(deps.db, (): ReadyResult => {
     const head = templateById(deps.db, templateId);
     if (head === undefined)
-      return { ok: false, reason: "not-found", message: missingTemplate, problems: [] };
+      return { ok: false, reason: "not-found", message: templateGone, problems: [] };
     if (head.version !== version) return notNewest(version, head.version);
     writeGate(deps.db, templateId, {
       version,

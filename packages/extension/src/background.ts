@@ -9,6 +9,7 @@ import {
   type WorkerRequest,
 } from "./pack.js";
 import { reloadIfUpdated } from "./self-update.js";
+import { toBase64 } from "./social/files.js";
 import { isSocialRequest } from "./social/messages.js";
 import { socialWorker } from "./social/worker.js";
 
@@ -54,14 +55,6 @@ async function call(path: string, current: Pairing): Promise<Response> {
   }
 }
 
-function base64(bytes: ArrayBuffer): string {
-  let binary = "";
-  const view = new Uint8Array(bytes);
-  for (let at = 0; at < view.length; at += 0x8000)
-    binary += String.fromCharCode(...view.subarray(at, at + 0x8000));
-  return btoa(binary);
-}
-
 async function paired(): Promise<Pairing> {
   const current = await pairing();
   if (current === undefined)
@@ -91,7 +84,7 @@ async function thumbnailsOf(
     thumbnails.push({
       filename: file.filename,
       contentType: file.contentType,
-      base64: base64(await got.arrayBuffer()),
+      base64: toBase64(await got.arrayBuffer()),
     });
   }
   return thumbnails;
@@ -318,7 +311,7 @@ async function itemOf(projectId: string, short: number | null): Promise<FillPayl
   if (item.captions !== undefined) {
     const got = await call(`/api/studio/ext/files/${projectId}/${item.captions.asset}`, current);
     if (got.ok)
-      captions = { filename: item.captions.filename, base64: base64(await got.arrayBuffer()) };
+      captions = { filename: item.captions.filename, base64: toBase64(await got.arrayBuffer()) };
   }
   return { projectId, item, thumbnails, ...(captions === undefined ? {} : { captions }) };
 }

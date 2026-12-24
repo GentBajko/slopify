@@ -7,6 +7,7 @@ import { readinessIsUsable } from "../../kernel/ports/model.js";
 import { lastAgentConnection } from "../agents/connection.js";
 import { snapshotEntry, snapshotPrompt } from "../library/snapshot.js";
 import { readNotificationUrl } from "../notifications/settings.js";
+import { templateGone } from "../project-templates/gone.js";
 import { templateById } from "../project-templates/repo.js";
 import { scheduleRows } from "../schedules/repo.js";
 import type { ScheduleSummary } from "../schedules/schema.js";
@@ -135,14 +136,11 @@ export function createReadinessCache(
   };
 }
 
-const missingTemplate =
-  "This template no longer exists; it may have been deleted. Go to Templates to see your templates.";
-
 // The studio page's content, answered without waiting for the providers' readiness: the
 // checks that need it are read on their own (`getStudioChecks`).
 export async function getStudio(deps: StudioDeps, id: string): Promise<StudioResult<StudioView>> {
   const template = templateById(deps.db, id);
-  if (template === undefined) return { ok: false, reason: "not-found", message: missingTemplate };
+  if (template === undefined) return { ok: false, reason: "not-found", message: templateGone };
   const gates = gatesOf(deps.db, id);
   const sample = sampleOf(deps.db, id);
   const schedules = templateSchedules(deps.db, id);
@@ -216,7 +214,7 @@ export async function getStudioChecks(
   id: string,
 ): Promise<StudioResult<StudioChecks>> {
   const template = templateById(deps.db, id);
-  if (template === undefined) return { ok: false, reason: "not-found", message: missingTemplate };
+  if (template === undefined) return { ok: false, reason: "not-found", message: templateGone };
   const statuses = await deps.providerStatuses();
   const schedules = templateSchedules(deps.db, id);
   const now = deps.clock.now();

@@ -16,7 +16,7 @@ import type { LimitWindow } from "../../kernel/ports/plan-limits.js";
 import { editSettings } from "../../kernel/ports/settings-places.js";
 import { cliReported, quoted, refusedImage } from "../explain.js";
 import { cliLoginError } from "../llm/cli-login-error.js";
-import { codexLimitError, readingOf } from "../llm/codex.js";
+import { codexAccountError, codexLimitError, readingOf } from "../llm/codex.js";
 import { codexPlanLimit } from "../llm/codex-limits.js";
 import {
   cliEvent,
@@ -83,6 +83,17 @@ function reviews(req: CodexImageRequest): boolean {
 // (`codexPlanLimit`): quota is left, so the step waits and draws again (`retry-policy.ts`).
 function throttled(message: string): boolean {
   return /\b429\b|too many requests|rate.?limit/i.test(message);
+}
+
+// The account or the service can't draw now; anything else is about this picture.
+function throwIfNotNow(binary: string, message: string): void {
+  const account = codexAccountError(message, new Date());
+  if (account !== undefined) throw account;
+  if (throttled(message))
+    throw providerError({
+      kind: "rate_limit",
+      message: cliReported(binary, redact(message), imageNext),
+    });
 }
 
 export function codexReferencePath(directory: string, image: GeneratedImage): string {
@@ -378,15 +389,7 @@ export function codexImage(deps: {
               };
           } else if (event.type === "turn.failed") {
             const message = cliShaped(binary, failure, event.value).error.message;
-            const login = cliLoginError("codex", message);
-            if (login) throw login;
-            const planLimit = codexPlanLimit(message, new Date());
-            if (planLimit !== undefined) throw codexLimitError(message, planLimit);
-            if (throttled(message))
-              throw providerError({
-                kind: "rate_limit",
-                message: cliReported(binary, redact(message), imageNext),
-              });
+            throwIfNotNow(binary, message);
             throw providerError({
               kind: /refus|content.policy|safety/i.test(message) ? "refusal" : "other",
               message: /refus|content.policy|safety/i.test(message)
@@ -396,15 +399,7 @@ export function codexImage(deps: {
             });
           } else if (event.type === "error") {
             const message = cliShaped(binary, errorEvent, event.value).message;
-            const login = cliLoginError("codex", message);
-            if (login) throw login;
-            const planLimit = codexPlanLimit(message, new Date());
-            if (planLimit !== undefined) throw codexLimitError(message, planLimit);
-            if (throttled(message))
-              throw providerError({
-                kind: "rate_limit",
-                message: cliReported(binary, redact(message), imageNext),
-              });
+            throwIfNotNow(binary, message);
             throw providerError({
               kind: /image.generation|image tool|feature.*unavailable/i.test(message)
                 ? "unsupported"

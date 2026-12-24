@@ -16,6 +16,7 @@ import {
   failureText,
   httpProviderError,
   kindOfStatus,
+  readAnswer,
   requireKey,
   safeJson,
 } from "../http-failure.js";
@@ -112,7 +113,11 @@ export function replicateImage(deps: ReplicateImageDeps): ImagePort {
       if (!response.ok) {
         throw await failure(response, "image request", true);
       }
-      const url = await settle(deps, parse(await response.text()), req.signal);
+      const url = await settle(
+        deps,
+        readAnswer(prediction, await response.text(), "Replicate"),
+        req.signal,
+      );
       // The download rides inside the attempt: a link that 404s is a failed attempt.
       return await downloadImage({
         fetch: deps.fetch,
@@ -140,7 +145,11 @@ export function replicateImage(deps: ReplicateImageDeps): ImagePort {
         }),
       });
       if (!response.ok) throw await failure(response, "video clip request", true);
-      const url = await settle(deps, parse(await response.text()), req.signal);
+      const url = await settle(
+        deps,
+        readAnswer(prediction, await response.text(), "Replicate"),
+        req.signal,
+      );
       return await downloadVideo({
         fetch: deps.fetch,
         provider: "Replicate",
@@ -183,7 +192,7 @@ async function settle(
     if (!response.ok) {
       throw await failure(response);
     }
-    current = parse(await response.text());
+    current = readAnswer(prediction, await response.text(), "Replicate");
   }
   return outputOf(current);
 }
@@ -252,15 +261,4 @@ async function failure(
     undefined,
     modelAccessOf(response.status, text, atModel),
   );
-}
-
-function parse(text: string): z.infer<typeof prediction> {
-  const parsed = prediction.safeParse(safeJson(text));
-  if (!parsed.success) {
-    throw providerError({
-      kind: "other",
-      message: unreadable("Replicate"),
-    });
-  }
-  return parsed.data;
 }

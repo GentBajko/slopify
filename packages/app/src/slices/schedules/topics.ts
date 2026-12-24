@@ -458,7 +458,11 @@ export function heldTopics(
     });
 }
 
-function openSchedule(deps: ScheduleDeps, scheduleId: string): ScheduleResult<ScheduleSummary> {
+// A schedule whose topics can still change.
+export function openSchedule(
+  deps: Pick<ScheduleDeps, "db">,
+  scheduleId: string,
+): ScheduleResult<ScheduleSummary> {
   const schedule = scheduleById(deps.db, scheduleId);
   if (schedule === undefined || schedule.deletedAt !== null)
     return { ok: false, reason: "not-found" };

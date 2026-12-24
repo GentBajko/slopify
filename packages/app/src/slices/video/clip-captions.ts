@@ -1,4 +1,5 @@
 import { internalError } from "../../kernel/errors.js";
+import { assClock } from "./ass-text.js";
 import type { SlideshowClip } from "./ffmpeg.js";
 
 // The captions one clip shows. With captions burned in, each clip draws its own, so every
@@ -81,7 +82,7 @@ export function clipCaptions(
     if (to <= from) return [];
     const begins = between(from, fps);
     const after = carried(event, (start * 1000) / fps + begins * 10);
-    return [`${event.before},${stamp(begins)},${stamp(between(to, fps))},${after}`];
+    return [`${event.before},${assClock(begins)},${assClock(between(to, fps))},${after}`];
   });
   return `${[captions.head, ...lines].join("\n")}\n`;
 }
@@ -124,11 +125,6 @@ function hundredths(
   rest: string | undefined,
 ): number {
   return ((Number(hours) * 60 + Number(minutes)) * 60 + Number(seconds)) * 100 + Number(rest);
-}
-
-function stamp(cs: number): string {
-  const two = (value: number): string => String(value).padStart(2, "0");
-  return `${String(Math.floor(cs / 360_000))}:${two(Math.floor(cs / 6000) % 60)}:${two(Math.floor(cs / 100) % 60)}.${two(cs % 100)}`;
 }
 
 // measured on 32 threads, all of them busy, on the first 24 shots of a real project

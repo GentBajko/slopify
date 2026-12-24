@@ -1,3 +1,4 @@
+import { escapeRegExp } from "@app/kernel/words.js";
 import { ChevronDownIcon, ChevronUpIcon, CopyIcon, SearchIcon } from "lucide-react";
 import {
   type ReactElement,
@@ -10,6 +11,8 @@ import {
 } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { copyText } from "@/lib/clipboard";
+import { capitalised } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button, IconButton } from "./button.js";
 import { useToast } from "./toast.js";
@@ -133,10 +136,6 @@ interface HastParent {
 }
 type HastNode = HastText | HastParent;
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 // A rehype plugin that wraps every case-insensitive hit of `query` in <mark class="sl-hit">.
 function rehypeHighlight(query: string) {
   return () => (tree: HastNode) => {
@@ -193,10 +192,6 @@ function highlight(text: string, query: string): ReactNode {
       part
     ),
   );
-}
-
-function sentenceStart(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function ReadingView({
@@ -283,15 +278,12 @@ export function ReadingView({
       onCopy(text, copied);
       return;
     }
-    try {
-      await navigator.clipboard.writeText(text);
-      notify(`${sentenceStart(copied)} copied as Markdown.`, "success");
-    } catch {
+    if (await copyText(text)) notify(`${capitalised(copied)} copied as Markdown.`, "success");
+    else
       notify(
         `Could not copy the ${copied}: the browser blocked clipboard access. Select the text and press Ctrl+C.`,
         "error",
       );
-    }
   };
 
   const step = (by: number) => {

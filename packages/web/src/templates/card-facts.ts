@@ -1,4 +1,5 @@
 import type { TemplateCard } from "@app/slices/template-studio/schema.js";
+import { plural } from "@/lib/format";
 
 const shapes: Readonly<Record<TemplateCard["format"], string>> = {
   "16:9": "Landscape 16:9",
@@ -22,9 +23,7 @@ export function cardFacts(card: TemplateCard, providerName: (id: string) => stri
       : `Voice: ${card.voice.name}, ${providerName(card.voice.provider)}`,
     card.words === null ? undefined : `about ${card.words.toLocaleString("en-US")} words`,
     card.video ? captions[card.captions] : undefined,
-    card.shorts === 0
-      ? undefined
-      : `${String(card.shorts)} ${card.shorts === 1 ? "short" : "shorts"}`,
+    card.shorts === 0 ? undefined : `${plural(card.shorts, "short")}`,
     card.pdf ? "a PDF" : undefined,
   ]
     .filter((part): part is string => part !== undefined)

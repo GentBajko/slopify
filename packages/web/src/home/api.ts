@@ -2,7 +2,7 @@ import type { AutopilotView } from "@app/slices/autopilot/model.js";
 import type { WeekSummary } from "@app/slices/run-cost/week.js";
 import { queryOptions } from "@tanstack/react-query";
 import type { Api } from "@/api";
-import { read } from "@/http";
+import { jsonRequest, read } from "@/http";
 
 export type { AutopilotView, WeekSummary };
 
@@ -36,11 +36,10 @@ export async function setAside(
   aside: boolean,
 ): Promise<{ readonly setAside: boolean }> {
   return read(
-    await api.fetch(`${api.origin}/api/projects/${encodeURIComponent(projectId)}/set-aside`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ setAside: aside }),
-    }),
+    await api.fetch(
+      `${api.origin}/api/projects/${encodeURIComponent(projectId)}/set-aside`,
+      jsonRequest("PUT", { setAside: aside }),
+    ),
   );
 }
 
@@ -51,11 +50,10 @@ export async function markUploaded(
   uploaded: boolean,
 ): Promise<{ readonly uploadedAt: string | null }> {
   return read(
-    await api.fetch(`${api.origin}/api/projects/${encodeURIComponent(projectId)}/uploaded`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ uploaded }),
-    }),
+    await api.fetch(
+      `${api.origin}/api/projects/${encodeURIComponent(projectId)}/uploaded`,
+      jsonRequest("PUT", { uploaded }),
+    ),
   );
 }
 
@@ -77,11 +75,7 @@ export function autopilotQuery(api: Api, channelId: string | null) {
 // Hide: the warning stays hidden for a week, or until it changes.
 export async function hideWarning(api: Api, key: string): Promise<{ readonly until: string }> {
   return read(
-    await api.fetch(`${api.origin}/api/home/autopilot/snooze`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ key }),
-    }),
+    await api.fetch(`${api.origin}/api/home/autopilot/snooze`, jsonRequest("POST", { key })),
   );
 }
 
@@ -97,10 +91,6 @@ export async function setWeeklyReport(
   enabled: boolean,
 ): Promise<{ readonly enabled: boolean }> {
   return read(
-    await api.fetch(`${api.origin}/api/home/autopilot/weekly`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ enabled }),
-    }),
+    await api.fetch(`${api.origin}/api/home/autopilot/weekly`, jsonRequest("PUT", { enabled })),
   );
 }

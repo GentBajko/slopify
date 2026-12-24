@@ -17,7 +17,12 @@ import {
   readsPossessives,
 } from "../narration/pronunciation.js";
 import { prepareRequests } from "../narration/steering.js";
-import { type RecipeContext, type ResolvedWorkRecipe, recipe } from "./recipe-model.js";
+import {
+  type RecipeContext,
+  type ResolvedWorkRecipe,
+  recipe,
+  refusedAudio,
+} from "./recipe-model.js";
 import { preparationForGroup } from "./recipe-preparation.js";
 
 export function narrationParts(
@@ -47,7 +52,7 @@ export function narrationParts(
       ),
     ];
   if (glossary === null) return [];
-  if (!glossary.ok) return [refusedPart(context, logicalKey, dependsOn, glossary.reason)];
+  if (!glossary.ok) return [refusedAudio(context, logicalKey, dependsOn, glossary.reason)];
   const logicalText = normalizeNarrationText(
     override?.kind === "text" ? override.text : originalText,
   );
@@ -58,6 +63,33 @@ export function narrationParts(
     pronunciationSpans(logicalText, glossary.entries, readsPossessives(context.config)),
     aliasSpans(logicalText, aliases),
   );
+  const spoken = (
+    requests: readonly { readonly text: string; readonly spokenText: string }[],
+    needs: readonly string[],
+  ) =>
+    requests.map(({ text, spokenText }, index) =>
+      recipe(
+        context,
+        `${logicalKey}:${index + 1}`,
+        "audio",
+        {
+          kind: "tts",
+          version: 1,
+          provider: choice?.provider ?? "",
+          model: choice?.model ?? "",
+          voice: choice?.voice ?? "",
+          text,
+          spokenText,
+          logicalKey,
+          logicalText,
+          segment,
+          pronunciation: null,
+          wholeRequest,
+        },
+        needs,
+        { tokenKey: logicalKey, unresolved: logicalText.length === 0 },
+      ),
+    );
   const wholeRequest = segment !== "body" || (context.config.chunking?.mode ?? "whole") === "whole";
   const choice = context.config.audio;
   // A retired model's character limit is still its limit: the automatic catalogue check marks
@@ -84,57 +116,13 @@ export function narrationParts(
     );
     preparations.push(prepared.preparation);
     if (prepared.refusal !== null)
-      return [refusedPart(context, logicalKey, [prepared.preparation.key], prepared.refusal)];
-    return (prepared.requests ?? []).map(({ text, spokenText }, index) =>
-      recipe(
-        context,
-        `${logicalKey}:${index + 1}`,
-        "audio",
-        {
-          kind: "tts",
-          version: 1,
-          provider: choice?.provider ?? "",
-          model: choice?.model ?? "",
-          voice: choice?.voice ?? "",
-          text,
-          spokenText,
-          logicalKey,
-          logicalText,
-          segment,
-          pronunciation: null,
-          wholeRequest,
-        },
-        [prepared.preparation.key],
-        { tokenKey: logicalKey, unresolved: logicalText.length === 0 },
-      ),
-    );
+      return [refusedAudio(context, logicalKey, [prepared.preparation.key], prepared.refusal)];
+    return spoken(prepared.requests ?? [], [prepared.preparation.key]);
   }
   if (spans.length > 0) {
     const prepared = prepareRequests(logicalText, [], maxCharacters, spans);
-    if (!prepared.ok) return [refusedPart(context, logicalKey, dependsOn, prepared.reason)];
-    return prepared.requests.map(({ text, spokenText }, index) =>
-      recipe(
-        context,
-        `${logicalKey}:${index + 1}`,
-        "audio",
-        {
-          kind: "tts",
-          version: 1,
-          provider: choice?.provider ?? "",
-          model: choice?.model ?? "",
-          voice: choice?.voice ?? "",
-          text,
-          spokenText,
-          logicalKey,
-          logicalText,
-          segment,
-          pronunciation: null,
-          wholeRequest,
-        },
-        dependsOn,
-        { tokenKey: logicalKey, unresolved: logicalText.length === 0 },
-      ),
-    );
+    if (!prepared.ok) return [refusedAudio(context, logicalKey, dependsOn, prepared.reason)];
+    return spoken(prepared.requests, dependsOn);
   }
   // Preserve the pre-feature splitter, shape and identities when no term matches.
   const requests = planNarration({
@@ -178,22 +166,6 @@ export function narrationParts(
       dependsOn,
       { tokenKey: logicalKey, unresolved: logicalText.length === 0 },
     ),
-  );
-}
-
-function refusedPart(
-  context: RecipeContext,
-  logicalKey: string,
-  dependsOn: readonly string[],
-  reason: string,
-): ResolvedWorkRecipe {
-  return recipe(
-    context,
-    `${logicalKey}:1`,
-    "audio",
-    { kind: "deferred", version: 1, operation: "resolve-revision-recipe", template: reason },
-    dependsOn,
-    { unresolved: true, refusal: reason },
   );
 }
 

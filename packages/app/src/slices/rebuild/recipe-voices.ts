@@ -25,6 +25,7 @@ import {
   type RecipeContext,
   type ResolvedWorkRecipe,
   recipe,
+  refusedAudio,
   resourceIdentity,
 } from "./recipe-model.js";
 import { pauseValues } from "./recipe-pauses.js";
@@ -141,7 +142,7 @@ export function voiceBodyRecipes(
     parts.push(future());
   } else if (parsed !== undefined && !parsed.ok) {
     parts.push(
-      refused(
+      refusedAudio(
         context,
         "audio:body:turn:1",
         script.dependsOn,
@@ -295,7 +296,7 @@ function groupParts(
     override?.kind === "text" ? override.text : first.text,
   );
   const entries = speakerGlossary(context, speaker, glossary);
-  if (!entries.ok) return [refused(context, logicalKey, script.dependsOn, entries.reason)];
+  if (!entries.ok) return [refusedAudio(context, logicalKey, script.dependsOn, entries.reason)];
   const maxCharacters =
     context.catalogue?.tts.find(
       (row) =>
@@ -323,7 +324,7 @@ function groupParts(
     );
     preparations.push(prepared.preparation);
     if (prepared.refusal !== null)
-      return [refused(context, logicalKey, [prepared.preparation.key], prepared.refusal)];
+      return [refusedAudio(context, logicalKey, [prepared.preparation.key], prepared.refusal)];
     return (prepared.requests ?? []).map((request, index) =>
       recipe(
         context,
@@ -352,7 +353,7 @@ function groupParts(
   let requests: readonly { readonly text: string; readonly spokenText?: string }[];
   if (spans.length > 0) {
     const prepared = prepareRequests(logicalText, [], maxCharacters, spans);
-    if (!prepared.ok) return [refused(context, logicalKey, script.dependsOn, prepared.reason)];
+    if (!prepared.ok) return [refusedAudio(context, logicalKey, script.dependsOn, prepared.reason)];
     requests = prepared.requests;
   } else requests = splitText(logicalText, maxCharacters).map((text) => ({ text }));
   return requests.map((request, index) =>
@@ -425,22 +426,6 @@ export function readsIpa(speaker: Speaker): boolean {
   return (
     speaker.voice.provider === "inworld" &&
     (speaker.voice.model === "inworld-tts-2" || speaker.voice.model === "inworld-tts-2-flash")
-  );
-}
-
-function refused(
-  context: RecipeContext,
-  logicalKey: string,
-  dependsOn: readonly string[],
-  reason: string,
-): ResolvedWorkRecipe {
-  return recipe(
-    context,
-    `${logicalKey}:1`,
-    "audio",
-    { kind: "deferred", version: 1, operation: "resolve-revision-recipe", template: reason },
-    dependsOn,
-    { unresolved: true, refusal: reason },
   );
 }
 

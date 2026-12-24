@@ -1,14 +1,13 @@
 import { z } from "zod";
 import type { Clock } from "../../kernel/clock.js";
-import { redact } from "../../kernel/log.js";
 import type { ModelInfo } from "../../kernel/ports/model.js";
 import { providerError } from "../../kernel/ports/model.js";
 import { editSettings } from "../../kernel/ports/settings-places.js";
 import type { TtsPort, TtsRequest } from "../../kernel/ports/tts.js";
-import { httpFailure, missingKey, noAudio, unreadable, voiceFix } from "../explain.js";
+import { missingKey, noAudio } from "../explain.js";
 import { accessField } from "../model-access.js";
-import { retryAfter } from "../retry-after.js";
 import { inworldAsync, streamFailure } from "./inworld-async.js";
+import { inworldFailure, unreadableInworld, withoutKey } from "./inworld-failure.js";
 import { inworldLanguages, lookUp } from "./voice-languages.js";
 
 export const inworldModels: readonly ModelInfo[] = [
@@ -115,34 +114,7 @@ async function* synthesizeRequest(
       audioConfig: { audioEncoding: "MP3", sampleRateHertz: 48_000, bitRate: 128_000 },
     }),
   });
-  if (!response.ok) {
-    const detail = clean(await response.text().catch(() => ""), key);
-    const retryAfterMs = retryAfter(response.headers.get("retry-after"));
-    throw providerError({
-      ...accessField(response.status, detail),
-      kind:
-        response.status === 401 || response.status === 403
-          ? "auth"
-          : response.status === 429
-            ? "rate_limit"
-            : response.status === 400 || response.status === 404
-              ? "unsupported"
-              : response.status >= 500
-                ? "dropped"
-                : "other",
-      message: clean(
-        httpFailure({
-          provider: "Inworld",
-          status: response.status,
-          detail: detail || response.statusText,
-          subject: `narration request for voice "${request.voiceId}"`,
-          fix: voiceFix(request.voiceId),
-        }),
-        key,
-      ),
-      ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-    });
-  }
+  if (!response.ok) throw await inworldFailure(response, key, request.voiceId);
   if (response.body === null) throw providerError({ kind: "other", message: noAudio("Inworld") });
   let heard = false;
   for await (const line of lines(response.body)) {
@@ -151,10 +123,10 @@ async function* synthesizeRequest(
     try {
       raw = JSON.parse(line);
     } catch {
-      throw unreadableAudio();
+      throw unreadableInworld();
     }
     const parsed = envelope.safeParse(raw);
-    if (!parsed.success || (!parsed.data.result && !parsed.data.error)) throw unreadableAudio();
+    if (!parsed.success || (!parsed.data.result && !parsed.data.error)) throw unreadableInworld();
     if (parsed.data.error) {
       const { code, message } = parsed.data.error;
       throw providerError({
@@ -169,13 +141,13 @@ async function* synthesizeRequest(
                 : code === 14
                   ? "dropped"
                   : "other",
-        message: streamFailure(code, clean(message ?? "", key), request.voiceId),
+        message: streamFailure(code, withoutKey(message ?? "", key), request.voiceId),
       });
     }
     const encoded = parsed.data.result?.audioContent;
     if (!encoded) continue;
     if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length % 4 === 1)
-      throw unreadableAudio();
+      throw unreadableInworld();
     const audio = Buffer.from(encoded, "base64");
     if (audio.length === 0) continue;
     heard = true;
@@ -194,13 +166,13 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<string, 
       pending += done ? decoder.decode() : decoder.decode(value, { stream: true });
       let end = pending.indexOf("\n");
       while (end !== -1) {
-        if (end > 8 * 1024 * 1024) throw unreadableAudio();
+        if (end > 8 * 1024 * 1024) throw unreadableInworld();
         const line = pending.slice(0, end).trim();
         pending = pending.slice(end + 1);
         if (line) yield line;
         end = pending.indexOf("\n");
       }
-      if (pending.length > 8 * 1024 * 1024) throw unreadableAudio();
+      if (pending.length > 8 * 1024 * 1024) throw unreadableInworld();
       if (done) break;
     }
     if (pending.trim()) yield pending.trim();
@@ -208,10 +180,4 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<string, 
     await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
-}
-function clean(message: string, key: string): string {
-  return redact(message.replaceAll(key, "[redacted]"));
-}
-function unreadableAudio(): Error {
-  return providerError({ kind: "other", message: unreadable("Inworld") });
 }

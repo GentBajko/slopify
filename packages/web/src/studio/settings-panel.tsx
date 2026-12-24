@@ -13,6 +13,7 @@ import { useToast } from "@/components/kit/toast";
 import { UnsavedStatus } from "@/components/save-state";
 import { SecretText } from "@/components/secret-input";
 import { helpEntry } from "@/help/catalog";
+import { copyText } from "@/lib/clipboard";
 import { ExtensionInstall } from "./extension-install";
 import { PostingPlanSettings } from "./posting-plan";
 
@@ -267,13 +268,10 @@ function Pairing() {
   const pairing = saved.data?.pairing;
   const copy = () => {
     if (pairing === undefined) return;
-    if (!navigator.clipboard) {
-      notify("Couldn't copy the token. Select it and copy it.", "error");
-      return;
-    }
-    void navigator.clipboard.writeText(pairing.token).then(
-      () => notify("Pairing token copied. Paste it into the extension's options.", "success"),
-      () => notify("Couldn't copy the token. Select it and copy it.", "error"),
+    void copyText(pairing.token).then((copied) =>
+      copied
+        ? notify("Pairing token copied. Paste it into the extension's options.", "success")
+        : notify("Couldn't copy the token. Select it and copy it.", "error"),
     );
   };
   return (

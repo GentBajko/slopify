@@ -8,6 +8,7 @@ import { rejectHeldTopics, restoreRejectedTopics } from "../../slices/schedules/
 import type { ScheduleDeps, ScheduleResult } from "../../slices/schedules/model.js";
 import { preparedTopics, prepareTopic } from "../../slices/schedules/prepare.js";
 import { rescoreTopics } from "../../slices/schedules/rescore.js";
+import type { ScheduleSummary } from "../../slices/schedules/schema.js";
 import {
   calendarMaxDays,
   calendarSchema,
@@ -112,6 +113,11 @@ function refused(c: Context, result: Extract<ScheduleResult<never>, { ok: false 
   });
 }
 
+// A changed schedule as it now stands, or why it wasn't changed.
+function answered(c: Context, result: ScheduleResult<ScheduleSummary>) {
+  return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+}
+
 export function scheduleRoutes(deps: ScheduleDeps | undefined): ReturnType<typeof routes> {
   return routes(deps);
 }
@@ -163,7 +169,7 @@ function routes(deps: ScheduleDeps | undefined) {
             ...c.req.valid("json"),
             id: c.req.valid("param").id,
           });
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .post(
@@ -175,7 +181,7 @@ function routes(deps: ScheduleDeps | undefined) {
             ...c.req.valid("json"),
             id: c.req.valid("param").id,
           });
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .post(
@@ -187,7 +193,7 @@ function routes(deps: ScheduleDeps | undefined) {
             ...c.req.valid("json"),
             id: c.req.valid("param").id,
           });
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .post(
@@ -199,7 +205,7 @@ function routes(deps: ScheduleDeps | undefined) {
             ...c.req.valid("json"),
             id: c.req.valid("param").id,
           });
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .delete(
@@ -313,7 +319,7 @@ function routes(deps: ScheduleDeps | undefined) {
       })
       .post("/:id/topics/held/approve-all", zValidator("param", id, onInvalid), (c) => {
         const result = approveHeldTopics(service(), c.req.valid("param").id, "all");
-        return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+        return answered(c, result);
       })
       // Approve selected, Reject selected (Reject all sends the ids it showed), and the Undo that
       // puts turned-down topics back.
@@ -327,7 +333,7 @@ function routes(deps: ScheduleDeps | undefined) {
             c.req.valid("param").id,
             c.req.valid("json").ids,
           );
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .post(
@@ -340,7 +346,7 @@ function routes(deps: ScheduleDeps | undefined) {
             c.req.valid("param").id,
             c.req.valid("json").ids,
           );
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .post(
@@ -353,7 +359,7 @@ function routes(deps: ScheduleDeps | undefined) {
             c.req.valid("param").id,
             c.req.valid("json").topics,
           );
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .post(
@@ -369,13 +375,13 @@ function routes(deps: ScheduleDeps | undefined) {
             [topicId],
             title === undefined ? {} : { [topicId]: title },
           );
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .post("/:id/topics/held/:topicId/reject", zValidator("param", topicParam, onInvalid), (c) => {
         const { id: scheduleId, topicId } = c.req.valid("param");
         const result = rejectHeldTopic(service(), scheduleId, topicId);
-        return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+        return answered(c, result);
       })
       .put(
         "/:id/topics/held/:topicId",
@@ -393,7 +399,7 @@ function routes(deps: ScheduleDeps | undefined) {
         zValidator("json", topicQueueSchema, onInvalid),
         (c) => {
           const result = replaceTopics(service(), c.req.valid("param").id, c.req.valid("json"));
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .post(
@@ -402,7 +408,7 @@ function routes(deps: ScheduleDeps | undefined) {
         zValidator("json", topicMoveSchema, onInvalid),
         (c) => {
           const result = moveTopic(service(), c.req.valid("param").id, c.req.valid("json"));
-          return result.ok ? c.json(scheduleSummarySchema.parse(result.value)) : refused(c, result);
+          return answered(c, result);
         },
       )
       .post(

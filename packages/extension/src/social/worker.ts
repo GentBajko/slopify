@@ -1,5 +1,6 @@
 import type { ExtensionApi } from "../browser.js";
 import type { WorkerAnswer } from "../pack.js";
+import { toBase64 } from "./files.js";
 import { allowedSites, syncScripts } from "./grant.js";
 import { findHash, type LookupHash, markedUrl, type SocialRequest } from "./messages.js";
 import {
@@ -54,14 +55,6 @@ interface DueEntry {
   readonly at: string;
   readonly late: boolean;
   readonly composeUrl: string;
-}
-
-function base64(bytes: ArrayBuffer): string {
-  let binary = "";
-  const view = new Uint8Array(bytes);
-  for (let at = 0; at < view.length; at += 0x8000)
-    binary += String.fromCharCode(...view.subarray(at, at + 0x8000));
-  return btoa(binary);
 }
 
 export function socialWorker(deps: SocialWorkerDeps) {
@@ -194,7 +187,7 @@ export function socialWorker(deps: SocialWorkerDeps) {
           return {
             reply: {
               ok: true,
-              value: base64(
+              value: toBase64(
                 await deps.getBytes(
                   `/api/social/ext/files/${encodeURIComponent(request.projectId)}/${encodeURIComponent(request.file)}`,
                   "the post's file",

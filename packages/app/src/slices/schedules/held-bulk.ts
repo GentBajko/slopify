@@ -2,22 +2,10 @@ import { transact } from "../../kernel/db/tx.js";
 import type { ScheduleDeps, ScheduleResult } from "./model.js";
 import { scheduleById } from "./repo.js";
 import type { ScheduleSummary } from "./schema.js";
-import { writeHeldValues } from "./topics.js";
+import { openSchedule, writeHeldValues } from "./topics.js";
 
 // Held topics decided several at a time: Reject selected (or Reject all, as the ids shown),
 // and its Undo, which puts turned-down topics back to wait with the keywords they had.
-
-function liveSchedule(
-  deps: Pick<ScheduleDeps, "db">,
-  scheduleId: string,
-): ScheduleResult<ScheduleSummary> {
-  const schedule = scheduleById(deps.db, scheduleId);
-  if (schedule === undefined || schedule.deletedAt !== null)
-    return { ok: false, reason: "not-found" };
-  if (schedule.status === "canceled" || schedule.status === "completed")
-    return { ok: false, reason: "conflict" };
-  return { ok: true, value: schedule };
-}
 
 // Every id must still be waiting, or nothing is turned down: the list on screen was stale.
 export function rejectHeldTopics(
@@ -28,7 +16,7 @@ export function rejectHeldTopics(
   const unique = [...new Set(ids)];
   if (unique.length === 0) return { ok: false, reason: "invalid-input" };
   return batch(deps, () => {
-    const open = liveSchedule(deps, scheduleId);
+    const open = openSchedule(deps, scheduleId);
     if (!open.ok) return open;
     const at = deps.clock.now().toISOString();
     const reject = deps.db.prepare(
@@ -54,7 +42,7 @@ export function restoreRejectedTopics(
 ): ScheduleResult<ScheduleSummary> {
   if (topics.length === 0) return { ok: false, reason: "invalid-input" };
   return batch(deps, () => {
-    const open = liveSchedule(deps, scheduleId);
+    const open = openSchedule(deps, scheduleId);
     if (!open.ok) return open;
     const restore = deps.db.prepare(
       `UPDATE schedule_topics SET state='held',decided_at=NULL

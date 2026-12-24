@@ -6,6 +6,7 @@ import type { CheckpointHold } from "@app/slices/reviews/holds.js";
 import type { Output } from "@app/slices/storage/model.js";
 import type { Tone } from "@/components/kit/status";
 import type { Step } from "@/components/kit/steps";
+import { plural } from "@/lib/format";
 import { measuredEta, runStep } from "./measured-eta.js";
 import type { SectionId } from "./next-action.js";
 import { runSteps } from "./run-aside.js";
@@ -59,9 +60,6 @@ const loudness: Readonly<Record<Tone, number>> = {
 // "4 images" after "Done ·", but "PDF" and "16:9" keep their capitals.
 const lowered = (text: string): string =>
   /^[A-Z]{2}|^[A-Z][a-z]*:/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1);
-
-const plural = (count: number, noun: string): string =>
-  count === 1 ? `1 ${noun}` : `${String(count)} ${noun}s`;
 
 export function statusRows(input: StatusInput): readonly StatusRow[] {
   const { stages, outputs, project } = input;

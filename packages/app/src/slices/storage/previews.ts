@@ -1,7 +1,8 @@
-import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rename, rm, stat, utimes } from "node:fs/promises";
 import { join } from "node:path";
+import { errorText } from "../../kernel/errors.js";
+import { sha256 } from "../../kernel/hash.js";
 import type { Log } from "../../kernel/log.js";
 import type { Paths } from "../../kernel/paths.js";
 import type { RenderRun } from "../video/ffmpeg.js";
@@ -84,10 +85,9 @@ export function createPreviews(deps: PreviewDeps): Previews {
     of: async (projectId, source) => {
       const original = await stat(source).catch(() => undefined);
       if (original === undefined || !original.isFile()) return undefined;
-      const key = createHash("sha256")
-        .update(JSON.stringify([previewVersion, source, original.size, original.mtimeMs]))
-        .digest("hex")
-        .slice(0, 32);
+      const key = sha256(
+        JSON.stringify([previewVersion, source, original.size, original.mtimeMs]),
+      ).slice(0, 32);
       const dir = join(root, projectId);
       const target = join(dir, `${key}.webp`);
       const kept = await sizeOf(target);
@@ -103,7 +103,7 @@ export function createPreviews(deps: PreviewDeps): Previews {
           .catch((error: unknown) => {
             deps.log.write("warn", "storage.preview", {
               projectId,
-              detail: error instanceof Error ? error.message : String(error),
+              detail: errorText(error),
             });
           })
           .finally(() => making.delete(target));

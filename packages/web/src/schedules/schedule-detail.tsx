@@ -10,6 +10,7 @@ import { Rule } from "@/components/kit/layout";
 import { ButtonLink } from "@/components/kit/link";
 import { List, ListRow } from "@/components/kit/list-row";
 import { SectionHead } from "@/components/kit/section-head";
+import { plural } from "@/lib/format";
 import { scheduleGateWords } from "@/template-studio/gate-words";
 import { scheduleAction, scheduleDetailQuery } from "./api";
 import { TopicGenerationPanel } from "./held-topics";
@@ -65,7 +66,7 @@ export function ScheduleDetail({
         ? schedule.topicGeneration.mode === "off"
           ? "Template as saved"
           : "No topics queued"
-        : `${String(schedule.items.length)} ${schedule.items.length === 1 ? "topic" : "topics"} left`,
+        : `${plural(schedule.items.length, "topic")} left`,
     ],
     // Which template it runs, by name, then which of its versions.
     [

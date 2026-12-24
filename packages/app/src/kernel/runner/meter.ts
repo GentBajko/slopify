@@ -1,4 +1,5 @@
 import type { StageKind } from "../pipeline.js";
+import type { Usage } from "../ports/llm.js";
 import type { PlanAccount, PlanLimitHit, PlanLimitReading } from "../ports/plan-limits.js";
 import type { ProviderCallKind } from "./attempt.js";
 
@@ -70,4 +71,14 @@ export interface LimitWaiter {
 export interface LimitGate {
   readonly ready: (account: PlanAccount, waiter: LimitWaiter, signal: AbortSignal) => Promise<void>;
   readonly exhausted: (hit: PlanLimitHit) => void;
+}
+
+// The token counts a provider reported, as a call is metered; none when it reported none.
+export function tokensOf(usage: Usage | null | undefined): Partial<ProviderUse> {
+  if (usage === undefined || usage === null) return {};
+  return {
+    tokensIn: usage.inputTokens,
+    tokensOut: usage.outputTokens,
+    ...(usage.cachedInputTokens === undefined ? {} : { cachedTokens: usage.cachedInputTokens }),
+  };
 }

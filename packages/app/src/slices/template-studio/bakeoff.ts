@@ -4,13 +4,16 @@ import { transact } from "../../kernel/db/tx.js";
 import type { Log } from "../../kernel/log.js";
 import type { Paths } from "../../kernel/paths.js";
 import type { StageKind } from "../../kernel/pipeline.js";
+import { plural } from "../../kernel/words.js";
 import { projectExists } from "../admission/repo.js";
 import { keepThinking } from "../model-upkeep/switch.js";
 import type { PlayDraftDocument } from "../play-drafts/schema.js";
+import { templateGone } from "../project-templates/gone.js";
 import { templateById } from "../project-templates/repo.js";
 import { currentRevisionId } from "../revisions/repo.js";
 import { getRevisionView, isReadyOutput } from "../revisions/view.js";
 import { runCostOf } from "../run-cost/panel.js";
+import { priceRefusal } from "./accept-price.js";
 import {
   type BakeoffRow,
   type BakeoffSection,
@@ -21,13 +24,12 @@ import {
   deleteBakeoffRow,
   insertBakeoff,
 } from "./bakeoff-repo.js";
-import { type BudgetRoom, budgetRoom, budgetWords, fitsBudget } from "./budget.js";
+import { type BudgetRoom, budgetRoom, fitsBudget } from "./budget.js";
 import { removeHiddenProject } from "./hidden.js";
 import { enqueueJob, queuedJob, runningJob } from "./jobs.js";
 import { type StudioRefusal, type StudioResult, sectionLabel } from "./model.js";
 import { type QuoteDeps, quoteSample } from "./quote.js";
 import { sampleOf, sampleVersions } from "./repo.js";
-import { exceedsAcknowledged } from "./save.js";
 import { sectionOfWork } from "./sections.js";
 
 // Compare models: one section's sample made again on one or two other models, each on a hidden
@@ -152,9 +154,6 @@ const refuse = (reason: StudioRefusal, message: string): Refused => ({
   message,
 });
 
-const missingTemplate =
-  "This template no longer exists; it may have been deleted. Go to Templates to see your templates.";
-
 // What the bake-off is made on: the template's newest version, with a current paid sample.
 function basis(
   deps: Pick<BakeoffDeps, "db">,
@@ -170,7 +169,7 @@ function basis(
       readonly current: BakeoffModel;
     } {
   const template = templateById(deps.db, templateId);
-  if (template === undefined) return refuse("not-found", missingTemplate);
+  if (template === undefined) return refuse("not-found", templateGone);
   const label = sectionLabel[section];
   const current = sectionModel(template.document, section);
   if (current === undefined)
@@ -280,31 +279,14 @@ export async function startBakeoff(
   if (!quoted.ok) return quoted;
   const quote = quoted.value;
   if (quote.problem !== null) return { ...refuse("invalid-input", quote.problem), quote };
-  const money = (value: number) => `$${value.toFixed(2)}`;
-  if (exceedsAcknowledged(quote.high, input.acknowledgedHigh))
-    return {
-      ...refuse(
-        "cost-changed",
-        `Comparing now costs about ${money(quote.high)}, more than the ${money(input.acknowledgedHigh)} you saw. Press Compare again to accept the new price.`,
-      ),
-      quote,
-    };
-  if (quote.unknown > 0 && input.acknowledgedUnknown !== true)
-    return {
-      ...refuse(
-        "cost-changed",
-        `${String(quote.unknown)} ${quote.unknown === 1 ? "step has" : "steps have"} no known price. Press Compare again to accept that.`,
-      ),
-      quote,
-    };
-  if (!quote.fits)
-    return {
-      ...refuse(
-        "over-budget",
-        `${budgetWords(quote.budget, quote, "Comparing")}, or compare tomorrow.`,
-      ),
-      quote,
-    };
+  const refused = priceRefusal(quote, input, {
+    subject: "Comparing",
+    press: "Compare",
+    unknown: `${plural(quote.unknown, "step has", "steps have")} no known price. Press Compare again to accept that.`,
+    spender: "Comparing",
+    instead: ", or compare tomorrow",
+  });
+  if (refused !== undefined) return refused;
   if (existing !== undefined) {
     const cleared = discardBakeoff(deps, templateId);
     if (!cleared.ok) return cleared;

@@ -4,11 +4,12 @@ import type { GeneratedImage, ImagePort, ImageRequest } from "../../kernel/ports
 import type { ModelInfo, ProviderErrorKind } from "../../kernel/ports/model.js";
 import { providerError } from "../../kernel/ports/model.js";
 import { editSettings } from "../../kernel/ports/settings-places.js";
-import { httpFailure, noImage, refusedImage, unreadable } from "../explain.js";
+import { httpFailure, noImage, refusedImage } from "../explain.js";
 import {
   failureText,
   httpProviderError,
   kindOfStatus,
+  readAnswer,
   requireKey,
   safeJson,
 } from "../http-failure.js";
@@ -114,7 +115,7 @@ export function openAiImage(deps: OpenAiImageDeps): ImagePort {
       if (!response.ok) {
         throw await failure(response);
       }
-      const first = parse(await response.text()).data[0]?.b64_json;
+      const first = readAnswer(generated, await response.text(), "OpenAI").data[0]?.b64_json;
       if (first === undefined || first === null || first === "") {
         throw providerError({ kind: "other", message: noImage("OpenAI") });
       }
@@ -194,15 +195,4 @@ async function failure(response: Response): Promise<Error> {
           `${parsed.success ? (parsed.data.error.code ?? "") : ""} ${message}`,
         ),
   );
-}
-
-function parse(text: string): z.infer<typeof generated> {
-  const parsed = generated.safeParse(safeJson(text));
-  if (!parsed.success) {
-    throw providerError({
-      kind: "other",
-      message: unreadable("OpenAI"),
-    });
-  }
-  return parsed.data;
 }

@@ -92,9 +92,3 @@ export const placeLabels: Readonly<Record<KeywordPlace, string>> = {
   review: "Review",
   post: "Post",
 };
-
-// "A, B and C".
-export function listOf(words: readonly string[]): string {
-  if (words.length <= 1) return words.join("");
-  return `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;
-}

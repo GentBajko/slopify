@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { StudioView } from "@app/slices/template-studio/schema.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -7,21 +8,13 @@ import { AudioPlayer } from "@/components/kit/audio-player";
 import { MediaFrame, MediaGrid } from "@/components/kit/media";
 import { SectionHead } from "@/components/kit/section-head";
 import { useToast } from "@/components/kit/toast";
+import { saveFile } from "@/lib/save-file";
 import { templatesKey } from "@/templates/api";
 import { downloadPack, type ImportedPackView, importTemplatePack, packSamplesQuery } from "./api";
 
 // Templates as files to share: Export as a file (.zip) in Edit template, Import a template file
 // (.zip) on Templates, and the samples a file came with, shown until the template makes its
 // own.
-
-function saveBlob(name: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 // Export as a file (.zip): the version its schedules run, as one file to share. Undefined
 // `blocker` when it can be made now; the label names an older version when that is the one.
@@ -46,12 +39,10 @@ export function useExportFile(
     onProblem(undefined);
     try {
       const reply = await downloadPack(api, view.template.id);
-      if (reply.ok) saveBlob(reply.filename, reply.blob);
+      if (reply.ok) saveFile(reply.filename, reply.blob);
       else onProblem(reply.message);
     } catch (error) {
-      onProblem(
-        `The file wasn't made: ${error instanceof Error ? error.message : String(error)} Choose Export as a file again.`,
-      );
+      onProblem(`The file wasn't made: ${errorText(error)} Choose Export as a file again.`);
     } finally {
       setBusy(false);
     }
@@ -103,9 +94,7 @@ export function useImportFile(): {
         search: {},
       });
     } catch (error) {
-      setProblem(
-        `The template wasn't imported: ${error instanceof Error ? error.message : String(error)} Choose the file again.`,
-      );
+      setProblem(`The template wasn't imported: ${errorText(error)} Choose the file again.`);
     } finally {
       setBusy(false);
       if (file.current !== null) file.current.value = "";

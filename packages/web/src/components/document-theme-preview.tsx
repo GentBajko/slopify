@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { DocumentTheme } from "@app/slices/document/theme.js";
 import { type ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { previewDocumentTheme } from "@/api";
@@ -40,7 +41,7 @@ export function DocumentThemePreview({
         },
         (error: unknown) => {
           if (controller.signal.aborted) return;
-          setFailure(error instanceof Error ? error.message : String(error));
+          setFailure(errorText(error));
           setState("failed");
         },
       );

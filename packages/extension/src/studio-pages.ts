@@ -1,5 +1,9 @@
 import { click, press, pressToSave, setFiles, setInputValue } from "./fill.js";
 import type { PackItem } from "./pack.js";
+import { lookUntil, sleep } from "./page-wait.js";
+
+const until = <T>(look: () => T | null | undefined, ms: number): Promise<T | null> =>
+  lookUntil(look, ms, 200);
 
 // What the extension does on Studio's pages besides filling the upload: the schedule in the
 // upload dialog's Visibility step, the touches on a video's Details page after its upload (a
@@ -12,17 +16,6 @@ import type { PackItem } from "./pack.js";
 export interface Step {
   readonly ok: boolean;
   readonly message: string;
-}
-
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-async function until<T>(look: () => T | null | undefined, ms: number): Promise<T | null> {
-  for (let waited = 0; ; waited += 200) {
-    const found = look();
-    if (found !== null && found !== undefined) return found;
-    if (waited >= ms) return null;
-    await sleep(200);
-  }
 }
 
 const laidOut = (element: Element | null | undefined): element is Element =>

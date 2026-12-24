@@ -1,5 +1,6 @@
 import type { ScheduleTemplateGate } from "@app/slices/schedules/schema.js";
 import type { BadgeTone } from "@/components/kit/status";
+import { plural } from "@/lib/format";
 
 // The words for which version of a template its schedules run, shared by the Schedules screen
 // and Templates. Until a version is first approved for schedules (Edit template → More), they
@@ -45,7 +46,7 @@ export function templateGateBadge(
   // so the badge says only that schedules use it, not that it is ready.
   if (!gate.gated)
     return {
-      word: `Used by ${String(schedules)} ${schedules === 1 ? "schedule" : "schedules"}`,
+      word: `Used by ${plural(schedules, "schedule")}`,
       tone: "neutral",
       detail: `${schedules === 1 ? "It runs" : "They run"} each version you save.`,
     };

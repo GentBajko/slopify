@@ -29,7 +29,6 @@ export const postingPlanSchema = z.object({
   rows: z.array(rowSchema).max(14),
 });
 export type PostingPlan = z.infer<typeof postingPlanSchema>;
-export type PlanLine = PostingPlan["rows"][number];
 export type PlanSlot = z.infer<typeof slotSchema>;
 
 // How long before its release a video must be uploaded and scheduled, so YouTube's copyright

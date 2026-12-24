@@ -4,7 +4,7 @@ import { templateNameMax } from "@app/slices/project-templates/schema.js";
 import type { UseQueryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Api } from "@/api";
-import { refusable } from "@/http";
+import { jsonRequest, type Reply, replyOf } from "@/http";
 
 const summarySchema = z.object({
   id: z.uuid(),
@@ -30,30 +30,14 @@ const templateReplySchema = z.union([
 ]);
 export type TemplateSummary = z.infer<typeof summarySchema>;
 export type ProjectTemplate = z.infer<typeof templateSchema>;
-export type TemplateReply<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly message: string; readonly reason: string };
+export type TemplateReply<T> = Reply<T>;
 export const templatesKey = ["project-templates"] as const;
 const root = (api: Api): string => `${api.origin}/api/project-templates`;
 
-async function responseOf<T>(response: Response, schema: z.ZodType<T>): Promise<TemplateReply<T>> {
-  const result = await refusable(response, schema);
-  if (result.ok) return result;
-  return {
-    ok: false,
-    message: result.refusal.message,
-    reason: result.refusal.reason ?? "invalid-request",
-  };
-}
-const json = (method: string, body: unknown): RequestInit => ({
-  method,
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify(body),
-});
 export async function listProjectTemplates(
   api: Api,
 ): Promise<TemplateReply<readonly TemplateSummary[]>> {
-  return responseOf(
+  return replyOf(
     await api.fetch(root(api)),
     z.object({ templates: z.array(summarySchema) }).transform((value) => value.templates),
   );
@@ -75,7 +59,7 @@ export async function readProjectTemplate(
   version?: number,
 ): Promise<TemplateReply<ProjectTemplate>> {
   const query = version === undefined ? "" : `?version=${String(version)}`;
-  return responseOf(
+  return replyOf(
     await api.fetch(`${root(api)}/${encodeURIComponent(id)}${query}`),
     templateReplySchema,
   );
@@ -87,7 +71,7 @@ export async function saveProjectTemplate(
   const body = z
     .object({ id: z.uuid(), name: z.string().trim().min(1), document: playDraftDocumentSchema })
     .parse(input);
-  return responseOf(await api.fetch(root(api), json("POST", body)), templateReplySchema);
+  return replyOf(await api.fetch(root(api), jsonRequest("POST", body)), templateReplySchema);
 }
 export async function updateProjectTemplate(
   api: Api,
@@ -107,31 +91,10 @@ export async function updateProjectTemplate(
       document: playDraftDocumentSchema,
     })
     .parse(input);
-  return responseOf(
-    await api.fetch(`${root(api)}/${encodeURIComponent(id)}`, json("PUT", body)),
+  return replyOf(
+    await api.fetch(`${root(api)}/${encodeURIComponent(id)}`, jsonRequest("PUT", body)),
     templateReplySchema,
   );
-}
-// A rename from the Library list: the template's setup as saved, under a new name. The server
-// keeps it as a new version, the way every template change is kept. Resolves to null when saved,
-// else the sentence to show beside the name.
-export async function renameProjectTemplate(
-  api: Api,
-  id: string,
-  name: string,
-): Promise<string | null> {
-  const current = await readProjectTemplate(api, id);
-  if (!current.ok)
-    return `The name wasn't saved: ${current.message} Press Refresh templates, then rename it again.`;
-  const reply = await updateProjectTemplate(api, id, {
-    baseVersion: current.value.version,
-    mutationId: crypto.randomUUID(),
-    name,
-    document: current.value.document,
-  });
-  return reply.ok
-    ? null
-    : `The name wasn't saved: ${reply.message}${reply.reason === "conflict" ? " Press Refresh templates, then rename it again." : ""}`;
 }
 export async function saveTemplateFromProject(
   api: Api,
@@ -145,10 +108,10 @@ export async function saveTemplateFromProject(
       revisionId: z.string().min(1).max(64),
     })
     .parse(input);
-  return responseOf(
+  return replyOf(
     await api.fetch(
       `${root(api)}/from-project/${encodeURIComponent(projectId)}`,
-      json("POST", body),
+      jsonRequest("POST", body),
     ),
     templateReplySchema,
   );
@@ -159,10 +122,10 @@ export async function deleteProjectTemplate(
 ): Promise<TemplateReply<null>> {
   const response = await api.fetch(
     `${root(api)}/${encodeURIComponent(template.id)}`,
-    json("DELETE", { baseVersion: template.version }),
+    jsonRequest("DELETE", { baseVersion: template.version }),
   );
   if (response.ok) return { ok: true, value: null };
-  return responseOf(response, z.null());
+  return replyOf(response, z.null());
 }
 // A finished audiobook chapter's next chapter, as a new Play draft (`next-chapter.ts`).
 export async function makeNextChapter(
@@ -170,10 +133,10 @@ export async function makeNextChapter(
   projectId: string,
   draftId: string,
 ): Promise<TemplateReply<DraftView>> {
-  return responseOf(
+  return replyOf(
     await api.fetch(
       `${root(api)}/next-chapter/${encodeURIComponent(projectId)}`,
-      json("POST", { id: z.uuid().parse(draftId) }),
+      jsonRequest("POST", { id: z.uuid().parse(draftId) }),
     ),
     z.union([
       draftViewSchema,
@@ -189,10 +152,10 @@ export async function instantiateProjectTemplate(
   const body = z
     .object({ id: z.uuid(), version: z.number().int().positive() })
     .parse({ id: draftId, version: template.version });
-  return responseOf(
+  return replyOf(
     await api.fetch(
       `${root(api)}/${encodeURIComponent(template.id)}/instantiate`,
-      json("POST", body),
+      jsonRequest("POST", body),
     ),
     z.union([
       draftViewSchema,

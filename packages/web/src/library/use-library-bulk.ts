@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import { copyName } from "@app/slices/library/transfer.js";
 import type { TrashKind } from "@app/slices/trash/model.js";
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -21,8 +22,7 @@ interface Failure<T> {
   readonly reason: string;
 }
 
-const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+const reasonOf = (error: unknown): string => errorText(error);
 
 export function useLibraryBulk<T extends BulkItem>({
   noun,

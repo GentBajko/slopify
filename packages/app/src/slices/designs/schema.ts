@@ -113,5 +113,3 @@ export type DesignDocument = z.infer<typeof designDocumentSchema>;
 export type DesignPicture = z.infer<typeof designPictureSchema>;
 export type DesignText = z.infer<typeof designTextSchema>;
 export type TextBlock = z.infer<typeof textBlockSchema>;
-export type DesignFormatEntry = z.infer<typeof designFormatSchema>;
-export type DesignSchedule = z.infer<typeof designScheduleSchema>;

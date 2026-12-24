@@ -1,6 +1,7 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { sha256 } from "../../kernel/hash.js";
 import { draftDocumentThemeOf } from "../document/model.js";
 import { renderSampleDocument } from "../document/sample.js";
 import { type DocumentTheme, resolvedDocumentTheme } from "../document/theme.js";
@@ -19,9 +20,7 @@ export function documentThemeOfTemplate(document: PlayDraftDocument): DocumentTh
 }
 
 export function documentHash(theme: DocumentTheme): string {
-  return createHash("sha256")
-    .update(stableJson({ version: 1, theme }))
-    .digest("hex");
+  return sha256(stableJson({ version: 1, theme }));
 }
 
 export interface DocumentSamples {

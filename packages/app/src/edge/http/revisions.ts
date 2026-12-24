@@ -13,6 +13,7 @@ import { currentRevisionId, listRevisionHistory } from "../../slices/revisions/r
 import { restoreRevisionSchema, saveRevisionSchema } from "../../slices/revisions/schema.js";
 import { getRevisionView, pageView } from "../../slices/revisions/view.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { idParam, idString } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
 import { refusal } from "./refusal.js";
@@ -35,7 +36,7 @@ const statuses = {
   readiness: 409,
 } as const;
 const details: Readonly<Record<keyof typeof statuses, string>> = {
-  "no-project": "This project no longer exists. Go back to Projects to pick another.",
+  "no-project": projectGone,
   "no-revision":
     "This saved version of the project no longer exists. Reload the page, then try again.",
   conflict:

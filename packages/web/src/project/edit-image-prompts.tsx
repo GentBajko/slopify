@@ -3,6 +3,7 @@ import { replanImagePrompts, sameImagePrompts } from "@app/slices/revisions/imag
 import type { RevisionEdit } from "@app/slices/revisions/model.js";
 import type { ReactElement } from "react";
 import type { Prompt } from "@/api";
+import { plural } from "@/lib/format";
 import { ImagePrompts } from "@/play/image-prompts";
 
 // Which image prompts the project's images come from and how many each makes (its Number),
@@ -67,7 +68,7 @@ function Outcome({
     key: () => `planned-${String(++next)}`,
   });
   if (!plan.ok) return <Problem>{plan.fields.map((field) => field.message).join(" ")}</Problem>;
-  const count = (n: number) => `${String(n)} ${n === 1 ? "image" : "images"}`;
+  const count = (n: number) => `${plural(n, "image")}`;
   const parts = [
     ...(plan.added.length > 0 ? [`adds ${count(plan.added.length)} to make`] : []),
     ...(plan.removed.length > 0 ? [`removes ${count(plan.removed.length)}`] : []),

@@ -15,7 +15,7 @@ import {
 import type { UseQueryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Api } from "@/api";
-import { failure, jsonOf, refusalFrom, understood } from "@/http";
+import { failure, jsonOf, readAs, refusalFrom, understood } from "@/http";
 import { usd } from "@/lib/format";
 
 // Templates → Edit template reads one template's sections, samples and free checks
@@ -31,8 +31,7 @@ export function templateCardsQuery(api: Api): UseQueryOptions<readonly TemplateC
     queryKey: ["project-templates", "cards"],
     queryFn: async () => {
       const response = await api.fetch(`${api.origin}/api/template-studio/cards`);
-      if (!response.ok) throw await failure(response);
-      return understood(templateCardsSchema, await response.json()).cards;
+      return (await readAs(templateCardsSchema, response)).cards;
     },
   };
 }
@@ -44,8 +43,7 @@ export class StudioNotFound extends Error {}
 export async function readTemplateStudio(api: Api, id: string): Promise<StudioView> {
   const response = await api.fetch(`${api.origin}/api/template-studio/${encodeURIComponent(id)}`);
   if (response.status === 404) throw new StudioNotFound((await failure(response)).message);
-  if (!response.ok) throw await failure(response);
-  return understood(studioViewSchema, await response.json());
+  return readAs(studioViewSchema, response);
 }
 
 export function templateStudioQuery(api: Api, id: string): UseQueryOptions<StudioView> {
@@ -65,8 +63,7 @@ export function templateChecksQuery(api: Api, id: string): UseQueryOptions<Studi
       const response = await api.fetch(
         `${api.origin}/api/template-studio/${encodeURIComponent(id)}/checks`,
       );
-      if (!response.ok) throw await failure(response);
-      return understood(studioChecksSchema, await response.json());
+      return readAs(studioChecksSchema, response);
     },
   };
 }
@@ -133,8 +130,7 @@ export type QuoteAsk =
 // What a Save, a new topic or the full script would cost. Prices only; nothing changes.
 export async function quoteSample(api: Api, id: string, ask: QuoteAsk): Promise<SampleQuoteView> {
   const response = await api.fetch(`${base(api, id)}/quote`, post("POST", ask));
-  if (!response.ok) throw await failure(response);
-  return understood(sampleQuoteSchema, await response.json());
+  return readAs(sampleQuoteSchema, response);
 }
 
 const savedSchema = z
@@ -223,8 +219,7 @@ export function anatomyQuery(
     queryFn: async () => {
       const query = new URLSearchParams({ section, ...(item === undefined ? {} : { item }) });
       const response = await api.fetch(`${base(api, id)}/anatomy?${query.toString()}`);
-      if (!response.ok) throw await failure(response);
-      return understood(anatomyViewSchema, await response.json());
+      return readAs(anatomyViewSchema, response);
     },
   };
 }
@@ -252,8 +247,7 @@ export const studioSettingsKey = ["template-studio", "settings"] as const;
 
 export async function readStudioSettings(api: Api): Promise<StudioSettingsView> {
   const response = await api.fetch(`${api.origin}/api/template-studio/settings`);
-  if (!response.ok) throw await failure(response);
-  return understood(studioSettingsSchema, await response.json());
+  return readAs(studioSettingsSchema, response);
 }
 
 // Each field left out keeps what is stored.
@@ -271,8 +265,7 @@ export async function writeStudioSettings(
     `${api.origin}/api/template-studio/settings`,
     post("PUT", settings),
   );
-  if (!response.ok) throw await failure(response);
-  return understood(studioSettingsSchema, await response.json());
+  return readAs(studioSettingsSchema, response);
 }
 
 // "about $0.12", the way every price in the studio is said; a fraction of a cent keeps its
@@ -310,8 +303,7 @@ export async function quoteSamplesForAll(api: Api): Promise<ForAllQuoteView> {
   const response = await api.fetch(`${api.origin}/api/template-studio/samples-for-all/quote`, {
     method: "POST",
   });
-  if (!response.ok) throw await failure(response);
-  return understood(forAllQuoteSchema, await response.json());
+  return readAs(forAllQuoteSchema, response);
 }
 
 export async function makeSamplesForAll(
@@ -398,8 +390,7 @@ export function pronunciationsQuery(
     queryKey: [...templateStudioKey(id), "pronunciations", revision ?? ""],
     queryFn: async () => {
       const response = await api.fetch(`${base(api, id)}/pronunciations`);
-      if (!response.ok) throw await failure(response);
-      return understood(pronunciationsSchema, await response.json());
+      return readAs(pronunciationsSchema, response);
     },
   };
 }
@@ -421,8 +412,7 @@ export async function quoteSayItAs(
   ask: { readonly written: string; readonly spoken: string },
 ): Promise<SayItAsQuoteView> {
   const response = await api.fetch(`${base(api, id)}/say-it-as/quote`, post("POST", ask));
-  if (!response.ok) throw await failure(response);
-  return understood(sayItAsQuoteSchema, await response.json());
+  return readAs(sayItAsQuoteSchema, response);
 }
 
 export function saveSayItAs(
@@ -515,8 +505,7 @@ export function packSamplesQuery(api: Api, id: string): UseQueryOptions<PackSamp
     queryKey: [...templateStudioKey(id), "pack-samples"],
     queryFn: async () => {
       const response = await api.fetch(`${base(api, id)}/pack-samples`);
-      if (!response.ok) throw await failure(response);
-      return understood(packSamplesSchema, await response.json());
+      return readAs(packSamplesSchema, response);
     },
   };
 }
@@ -603,8 +592,7 @@ export function bakeoffQuery(
     queryKey: [...templateStudioKey(id), "bakeoff"],
     queryFn: async () => {
       const response = await api.fetch(`${base(api, id)}/bakeoff`);
-      if (!response.ok) throw await failure(response);
-      return understood(bakeoffViewSchema, await response.json());
+      return readAs(bakeoffViewSchema, response);
     },
     // The event stream says when it changes; this is the fallback while it is being made.
     refetchInterval: (query) => {

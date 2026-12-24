@@ -1,5 +1,5 @@
 import { CheckIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // A save in Settings waits for the server and then confirms inline: the tick sits beside
 // the button for two seconds and fades in over 150 ms.
@@ -25,6 +25,17 @@ export function useLeaveWhenSaved(saved: boolean, leave: () => void): void {
       clearTimeout(timer);
     };
   }, [saved]);
+}
+
+// `saved` turned back off once the tick has been seen.
+export function useSavedTick(): readonly [saved: boolean, setSaved: (saved: boolean) => void] {
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), savedTickMs);
+    return () => clearTimeout(timer);
+  }, [saved]);
+  return [saved, setSaved];
 }
 
 export function SavedTick() {

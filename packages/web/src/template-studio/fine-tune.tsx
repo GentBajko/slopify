@@ -12,12 +12,12 @@ import { ContentSection } from "@/play/content-section";
 import { usePlaySession } from "@/play/draft-context";
 import { KeywordBlock } from "@/play/keywords";
 import { ImagesSection, NarrationSection, VideoSection } from "@/play/outputs-section";
-import { FilePick } from "@/play/provided";
 import type { RailProps } from "@/play/rail-frame";
 import { PlayReviews } from "@/play/reviews";
 import { freshShorts, Shorts, shortsPreviewOf } from "@/play/shorts";
+import { ShortsMusicPick } from "@/play/shorts-music";
 import { DocumentRail, ThumbnailRail } from "@/play/stage-rails";
-import { type PlayFormState, shortsOn } from "@/play/state";
+import { type PlayFormState, withoutUpload } from "@/play/state";
 import { templateLibrary } from "@/play/template-library";
 import { YoutubeDescription } from "@/play/youtube-description";
 import { entriesQuery, promptsQuery, providersQuery, settingsQuery, voicesQuery } from "@/queries";
@@ -76,16 +76,7 @@ export function FineTune({
       return { ...next, subtitles: subtitlesFor(next.subtitles, next.sources) };
     });
   const onRemoveFile: RailProps["onRemoveFile"] = (kind, key) =>
-    setForm((current) => ({
-      ...current,
-      provided:
-        kind === "images"
-          ? {
-              ...current.provided,
-              images: current.provided.images.filter((image) => image.key !== key),
-            }
-          : { ...current.provided, [kind]: undefined },
-    }));
+    setForm((current) => withoutUpload(current, kind, key));
   const controls: RailProps = {
     form,
     providers: providers.data?.providers ?? [],
@@ -137,19 +128,13 @@ export function FineTune({
           problem={problem}
           musicName={form.provided.shortsMusic?.name}
           music={
-            <div className="basis-full">
-              <FilePick
-                field="shorts.music"
-                label="Background music (optional): an audio file, looped if shorter than a short"
-                accept="audio/*"
-                disabled={!shortsOn(form)}
-                uploads={form.provided.shortsMusic === undefined ? [] : [form.provided.shortsMusic]}
-                problem={problem("shorts.music")}
-                onPick={() => onFiles()}
-                onReattach={() => onFiles()}
-                onRemove={(key) => onRemoveFile("shortsMusic", key)}
-              />
-            </div>
+            <ShortsMusicPick
+              form={form}
+              problem={problem}
+              onPick={() => onFiles()}
+              onReattach={() => onFiles()}
+              onRemove={(key) => onRemoveFile("shortsMusic", key)}
+            />
           }
           preview={
             <StylePreview

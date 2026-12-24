@@ -1,8 +1,7 @@
 import type { EntryCategory, EntryDraft } from "@app/slices/library/model.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useId, useRef, useState } from "react";
-import type { FieldError } from "@/api";
+import { useId, useState } from "react";
 import { removeEntry, saveEntry } from "@/api";
 import { useApp } from "@/app-context";
 import { DetectedSlots } from "@/components/detected-slots";
@@ -17,14 +16,6 @@ import { ButtonLink } from "@/components/kit/link";
 import { LabelledSwitch } from "@/components/labelled-switch";
 import { useLeaveWhenSaved } from "@/components/saved-tick";
 import { SlotBody } from "@/components/slot-body";
-import {
-  bodyProblems,
-  draftProblems,
-  draftWarnings,
-  firstProblem,
-  nameProblems,
-  slotNames,
-} from "@/lib/draft-lint";
 import {
   bodyLabel,
   bodyPlaceholder,
@@ -42,6 +33,7 @@ import {
   editorChoice,
   editorSurface,
 } from "@/library/editor-frame";
+import { useTextCheck } from "@/library/use-text-check";
 import { entriesQuery } from "@/queries";
 
 // One intro or outro: a name, whether it is spoken before or after the video, whether the
@@ -66,16 +58,12 @@ export function EntryEditorRoute({
   const queryClient = useQueryClient();
   const entries = useQuery(entriesQuery(api));
   const bodyId = useId();
-  const nameBox = useRef<HTMLInputElement>(null);
   const lintId = useId();
   const hintId = useId();
 
   const [edited, setEdited] = useState<EntryDraft | undefined>(undefined);
-  const [refused, setRefused] = useState<readonly FieldError[]>([]);
   const [saved, setSaved] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [nameLeft, setNameLeft] = useState(false);
-  const [tried, setTried] = useState(false);
 
   const rows = entries.data?.entries;
   const wanted = entryId ?? from;
@@ -90,12 +78,14 @@ export function EntryEditorRoute({
           body: found.body,
         };
   const draft = edited ?? base;
+  const grandfathered = entryId !== undefined && found !== undefined ? found.slots : [];
+  const check = useTextCheck<EntryDraft>(draft, setEdited, grandfathered);
 
   const save = useMutation({
     mutationFn: (next: EntryDraft) => saveEntry(api, next, entryId),
     onSuccess: async (result) => {
       if (!result.ok) {
-        setRefused(result.fields);
+        check.refuse(result.fields);
         return;
       }
       setSaved(true);
@@ -116,35 +106,7 @@ export function EntryEditorRoute({
     onLeave(draft.category);
   });
 
-  // A refusal names its field and stands until that field is edited, which is how a
-  // collision keeps Save held while the taken name is still on the form.
-  const edit = (next: EntryDraft, field: string): void => {
-    setEdited(next);
-    setRefused((current) => current.filter((problem) => problem.field !== field));
-  };
-
-  // The stored entry's own keyword names, which its save lets through, as the server does.
-  const grandfathered = entryId !== undefined && found !== undefined ? found.slots : [];
-  const problems = draftProblems(draft, refused, grandfathered);
-  const nameEmpty = draft.name.trim() === "";
-  const bodyEmpty = draft.body.trim() === "";
-  // What is said now: an empty name once it was left empty, an empty text once Save was
-  // pressed, and every other problem as soon as it is typed.
-  const said = problems.filter(
-    (problem) =>
-      tried ||
-      !(
-        (problem.field === "name" && nameEmpty && !nameLeft) ||
-        (problem.field === "body" && bodyEmpty)
-      ),
-  );
-  const blocked = firstProblem(said);
-  const slots = slotNames(draft.body);
-  // An untouched text is not an error in the box: its "Enter the text." is the sentence beside
-  // Save, not a red mark on a field nobody has typed in yet.
-  const lint = bodyEmpty ? [] : bodyProblems(problems);
-  const named = nameProblems(said);
-  const warnings = bodyEmpty ? [] : draftWarnings(draft);
+  const { edit, blocked, lint } = check;
 
   if (entries.error !== null) {
     return <Notice category={draft.category}>{entries.error.message}</Notice>;
@@ -180,21 +142,13 @@ export function EntryEditorRoute({
         <div className={`${editorSurface} flex min-w-0 flex-col gap-4`}>
           <div className="flex max-w-[80ch] flex-wrap items-start gap-4">
             <div className="min-w-[200px] flex-1">
-              <Field
-                label="Name"
-                {...(named.length === 0
-                  ? {}
-                  : { error: named.map((problem) => problem.message).join(" ") })}
-              >
+              <Field label="Name" {...check.nameField}>
                 <Input
-                  ref={nameBox}
+                  {...check.nameInput}
                   value={draft.name}
                   placeholder={draft.category === "intro" ? "Channel welcome" : "Sign-off"}
                   onChange={(event) => {
                     edit({ ...draft, name: event.target.value }, "name");
-                  }}
-                  onBlur={() => {
-                    if (nameEmpty) setNameLeft(true);
                   }}
                 />
               </Field>
@@ -272,24 +226,19 @@ export function EntryEditorRoute({
               error === null ? [] : [error.message],
             )}
             onSave={() => {
-              if (problems.length > 0) {
-                setTried(true);
-                if (nameProblems(problems).length > 0) nameBox.current?.focus();
-                return;
-              }
-              save.mutate(draft);
+              if (check.ready()) save.mutate(draft);
             }}
           />
         </div>
 
         <div className={editorAside}>
           <DetectedSlots
-            slots={slots}
+            slots={check.slots}
             body={draft.body}
             lint={lint}
             lintId={lintId}
             noSlots={noSlotsHint(draft.mode)}
-            warnings={warnings}
+            warnings={check.warnings}
             place={draft.category}
             bodyId={bodyId}
             onChange={(next) => {

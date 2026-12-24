@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { localTimeZone } from "../../kernel/clock.js";
+import { dollars, plural } from "../../kernel/words.js";
 import { dailySampleBudget, dailySampleBudgetKey } from "../designs/budget.js";
 import { readJsonSetting, writeSetting } from "../settings/repo.js";
 
@@ -68,7 +70,7 @@ export function localMidnight(now: Date, timeZone: string): Date {
 }
 
 export function systemTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return localTimeZone();
 }
 
 // What the studio's samples were charged since local midnight: the priced calls of every
@@ -130,8 +132,6 @@ export function fitsBudget(room: BudgetRoom, high: number, usesPlan = false): bo
   return high <= room.left + 1e-9;
 }
 
-const money = (value: number) => `$${value.toFixed(2)}`;
-
 // Settings → Production defaults' switch by its name on screen (web `budget-words.ts`
 // plansLabel), so a sentence that says to turn it on names what the person will find.
 export const plansSwitch = "Let samples use my Claude Code or Codex plan";
@@ -148,6 +148,6 @@ export function budgetWords(
   const unpriced =
     room.unpriced === 0
       ? ""
-      : ` (samples spent ${money(room.spent)} today plus ${String(room.unpriced)} ${room.unpriced === 1 ? "call" : "calls"} with no known price)`;
-  return `${subject} costs about ${money(cost.high)} and ${money(room.left)} of today's ${money(room.budget)} sample budget is left${unpriced}. Raise the budget in Settings → Production defaults`;
+      : ` (samples spent ${dollars(room.spent)} today plus ${plural(room.unpriced, "call")} with no known price)`;
+  return `${subject} costs about ${dollars(cost.high)} and ${dollars(room.left)} of today's ${dollars(room.budget)} sample budget is left${unpriced}. Raise the budget in Settings → Production defaults`;
 }

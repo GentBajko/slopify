@@ -41,6 +41,13 @@ export function FreeSpaceOffer({
     queryFn: () => readProjectStorage(api, projectId),
     enabled: done && !sample,
   });
+  const refresh = async (): Promise<void> => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: projectStorageKey(projectId) }),
+      client.invalidateQueries({ queryKey: keys.storageUsage }),
+      client.invalidateQueries({ queryKey: keys.project(projectId) }),
+    ]);
+  };
   const trim = useMutation({
     mutationFn: () => keepOutputsOnly(api, projectId),
     onSuccess: (result) =>
@@ -52,13 +59,7 @@ export function FreeSpaceOffer({
       ),
     onError: (error: Error) =>
       notify(`The working files of "${title}" weren't removed: ${error.message}`, "error"),
-    onSettled: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: projectStorageKey(projectId) }),
-        client.invalidateQueries({ queryKey: keys.storageUsage }),
-        client.invalidateQueries({ queryKey: keys.project(projectId) }),
-      ]);
-    },
+    onSettled: refresh,
   });
   const old = useMutation({
     mutationFn: () => deleteOldVersions(api, projectId),
@@ -71,13 +72,7 @@ export function FreeSpaceOffer({
       ),
     onError: (error: Error) =>
       notify(`The old versions of "${title}" weren't deleted: ${error.message}`, "error"),
-    onSettled: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: projectStorageKey(projectId) }),
-        client.invalidateQueries({ queryKey: keys.storageUsage }),
-        client.invalidateQueries({ queryKey: keys.project(projectId) }),
-      ]);
-    },
+    onSettled: refresh,
   });
   const data = storage.data;
   if (

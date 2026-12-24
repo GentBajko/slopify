@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { sha256 } from "../../kernel/hash.js";
 import { deleteSetting, readJsonSetting, writeSetting } from "../settings/repo.js";
 import { studioFillQueuePrefix, studioPairing } from "./settings.js";
 
@@ -29,7 +29,7 @@ const entrySchema = z.object({
 });
 
 function queueKey(db: DatabaseSync): string {
-  const hash = createHash("sha256").update(studioPairing(db).token).digest("hex").slice(0, 16);
+  const hash = sha256(studioPairing(db).token).slice(0, 16);
   return `${studioFillQueuePrefix}${hash}`;
 }
 

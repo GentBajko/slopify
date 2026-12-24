@@ -14,13 +14,14 @@ import {
   reviewStages,
 } from "../reviews/model.js";
 import { nextAttempt, reviewOutcome } from "../reviews/outcome.js";
-import { latestVerdict, reviewedSameFile, saveVerdict } from "../reviews/repo.js";
+import { latestVerdict, reviewedSameFile } from "../reviews/repo.js";
 import { parseVerdict, type ReviewMaterial, reviewMessages } from "../reviews/verdict.js";
 import type { RevisionOutputView } from "../revisions/model.js";
 import { isReadyOutput } from "../revisions/view.js";
 import { pickedShortsOf } from "../shorts/clips.js";
 import { outputPath } from "../storage/layout.js";
 import { openingOf, spokenArticle } from "./review-promise.js";
+import { recordVerdict } from "./review-verdict.js";
 import type { ExportExecutionDeps } from "./runtime-export.js";
 import {
   type ExportSnapshot,
@@ -28,7 +29,6 @@ import {
   revisionTranscript,
 } from "./runtime-export-inputs.js";
 import { workLlm } from "./runtime-plan.js";
-import { publishResult } from "./runtime-publication.js";
 import { wordsSchema } from "./runtime-subtitles.js";
 import { pieceAlreadyDone, type WorkPiece } from "./work-records.js";
 
@@ -100,43 +100,16 @@ export async function executeReviewRecipe(
   const verdict = parseVerdict(answer.value.text);
   if (!verdict.ok) throw new Error(verdict.reason);
   const outcome = reviewOutcome({ passed: verdict.value.passed, mode, attempt, retries });
-  const saved = saveVerdict(deps.db, {
-    id: deps.ids.next(),
-    projectId: context.work.projectId,
-    revisionId: context.work.revisionId,
+  await recordVerdict(deps, context, piece, {
     itemKey,
     stage,
     itemFingerprint: material.itemFingerprint,
-    reviewFingerprint: piece.fingerprint,
     passed: verdict.value.passed,
     reasons: verdict.value.reasons,
     outcome,
     attempt,
-    action: null,
-    actionAt: null,
-    redoState: outcome === "redo" ? "pending" : null,
-    redoError: null,
     answeredBy: "model",
-    actionBy: null,
-    createdAt: deps.clock.now().toISOString(),
   });
-  await publishResult(deps, context, piece, [], {
-    verdictId: saved.id,
-    passed: saved.passed,
-    reasons: saved.reasons,
-    outcome: saved.outcome,
-    attempt: saved.attempt,
-  });
-  // Kept and flagged: nothing more happens to the item until someone decides.
-  if (saved.outcome === "flagged")
-    context.emit({
-      type: "review.flagged",
-      projectId: context.work.projectId,
-      verdictId: saved.id,
-      stage: saved.stage,
-      itemKey: saved.itemKey,
-      ...(saved.reasons[0] === undefined ? {} : { reason: saved.reasons[0] }),
-    });
   deps.count?.("stage.completed", {
     provider,
     model,

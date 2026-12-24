@@ -104,6 +104,23 @@ export function keywordSlots(slots: readonly string[]): {
 
 // The sentence beside a disabled Save. It names the first problem rather than the count,
 // so the button says what to fix and not merely that something is wrong.
+// What is said now: an empty name once it was left empty, an empty text once Save was pressed,
+// and every other problem as soon as it is typed.
+export function problemsToSay(
+  problems: readonly FieldError[],
+  draft: { readonly name: string; readonly body: string },
+  seen: { readonly tried: boolean; readonly nameLeft: boolean },
+): readonly FieldError[] {
+  if (seen.tried) return problems;
+  return problems.filter(
+    ({ field }) =>
+      !(
+        (field === "name" && draft.name.trim() === "" && !seen.nameLeft) ||
+        (field === "body" && draft.body.trim() === "")
+      ),
+  );
+}
+
 export function firstProblem(problems: readonly FieldError[]): string | undefined {
   return problems[0]?.message;
 }

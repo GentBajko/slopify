@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import {
   usesNarrationPreparation,
   usesPronunciationGlossary,
@@ -20,6 +21,7 @@ import {
 import { useApp } from "@/app-context";
 import { channelQuery, defaultChannelId } from "@/channels/api";
 import { Button } from "@/components/kit/button";
+import { plural } from "@/lib/format";
 import { ChunkingControl } from "@/play/chunking";
 import { DescribeFiguresToggle } from "@/play/describe-figures";
 import { NarrationAliasesToggle } from "@/play/narration-aliases";
@@ -60,7 +62,7 @@ function useSharedGlossary(
       });
       setState({ busy: false, projects: shared.projects });
     } catch (error) {
-      setState({ busy: false, error: error instanceof Error ? error.message : String(error) });
+      setState({ busy: false, error: errorText(error) });
     }
   };
   const off = (): void => {
@@ -76,7 +78,7 @@ function useSharedGlossary(
           ? `Couldn't read your other projects' pronunciations: ${state.error}`
           : count === 0
             ? "No pronunciations from other projects are copied yet."
-            : `${String(count)} ${count === 1 ? "term" : "terms"} copied from ${
+            : `${plural(count, "term")} copied from ${
                 state.projects === undefined
                   ? "your other projects"
                   : `${String(state.projects)} other ${state.projects === 1 ? "project" : "projects"}`
@@ -114,7 +116,7 @@ function useNamePronunciations(edit: RevisionEdit, onChange: (edit: RevisionEdit
       });
       setState({ busy: false });
     } catch (error) {
-      setState({ busy: false, error: error instanceof Error ? error.message : String(error) });
+      setState({ busy: false, error: errorText(error) });
     }
   };
   const parsed = parsePronunciationGlossary(config.libraryPronunciations ?? "");
@@ -125,7 +127,7 @@ function useNamePronunciations(edit: RevisionEdit, onChange: (edit: RevisionEdit
         ? `Couldn't read your Name pronunciations: ${state.error} Press Copy the list again.`
         : carried.terms === 0
           ? "No names are copied yet. Add some in Settings → Voices → Name pronunciations."
-          : `${String(carried.terms)} ${carried.terms === 1 ? "name" : "names"} copied from Settings → Voices → Name pronunciations, said this way before the article's glossary.`}
+          : `${plural(carried.terms, "name")} copied from Settings → Voices → Name pronunciations, said this way before the article's glossary.`}
       <Button type="button" variant="quiet" disabled={state.busy} onClick={() => void copy()}>
         {state.busy ? "Copying…" : "Copy the list again"}
       </Button>
@@ -158,7 +160,7 @@ function useAliases(edit: RevisionEdit, onChange: (edit: RevisionEdit) => void) 
       });
       setState({ busy: false });
     } catch (error) {
-      setState({ busy: false, error: error instanceof Error ? error.message : String(error) });
+      setState({ busy: false, error: errorText(error) });
     }
   };
   const count = config.narrationAliases?.length ?? 0;
@@ -179,7 +181,7 @@ function useAliases(edit: RevisionEdit, onChange: (edit: RevisionEdit) => void) 
             ? `Couldn't read your Pronunciation list: ${state.error} Press Copy the list again.`
             : count === 0
               ? "No aliases are copied yet. Add some in Settings → Voices → Pronunciation."
-              : `${String(count)} ${count === 1 ? "alias" : "aliases"} copied from Settings → Voices → Pronunciation.`}
+              : `${plural(count, "alias", "aliases")} copied from Settings → Voices → Pronunciation.`}
           <Button type="button" variant="quiet" disabled={state.busy} onClick={() => void copy()}>
             {state.busy ? "Copying…" : "Copy the list again"}
           </Button>

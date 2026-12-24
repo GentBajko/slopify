@@ -59,6 +59,7 @@ import type { DescriptionField } from "@app/slices/youtube/edits.js";
 import type { ProjectDescriptionEdits } from "@app/slices/youtube/edits-repo.js";
 import type { ChannelLink } from "@app/slices/youtube/placeholders.js";
 import { hc } from "hono/client";
+import { jsonRequest } from "@/http";
 import type { Problem, SaveResult } from "./http.js";
 import { errorOf, failure, problemOf, reachingFetch, read, saved, unreachable } from "./http.js";
 
@@ -379,11 +380,7 @@ export async function readFiles(api: Api): Promise<FilesView> {
 // at once and the screen polls readFiles for the progress.
 export async function moveFiles(api: Api, target: string): Promise<FilesView> {
   return read<FilesView>(
-    await api.fetch(`${api.origin}/api/storage/files/move`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ target }),
-    }),
+    await api.fetch(`${api.origin}/api/storage/files/move`, jsonRequest("POST", { target })),
   );
 }
 
@@ -962,17 +959,6 @@ export type {
 export async function readChannelLinks(api: Api): Promise<readonly ChannelLink[]> {
   return (
     await read<{ links: readonly ChannelLink[] }>(await api.client.settings["channel-links"].$get())
-  ).links;
-}
-
-export async function saveChannelLinks(
-  api: Api,
-  links: readonly ChannelLink[],
-): Promise<readonly ChannelLink[]> {
-  return (
-    await read<{ links: readonly ChannelLink[] }>(
-      await api.client.settings["channel-links"].$put({ json: { links: [...links] } }),
-    )
   ).links;
 }
 

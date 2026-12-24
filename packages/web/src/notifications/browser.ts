@@ -1,16 +1,19 @@
+import { browserChoice } from "./browser-choice.js";
 import type { ShownNotice, ShownStartNotice, ShownTopicsNotice, ToldFailures } from "./watcher.js";
 
 // The browser half of run notifications: the per-browser toggle, the permission, the one-tab
 // claim and the Notification itself. Storage can be missing or throw (private windows, blocked
 // site data), and every read and write here survives that.
 
-const preferenceKey = "slopify.notifications.browser";
 const claimsKey = "slopify.notifications.sent";
 const toldKey = "slopify.notifications.told";
 // Every open tab hears the same event within a moment; a minute covers a slow project fetch.
 const claimWindowMs = 60_000;
 
-const listeners = new Set<() => void>();
+const choice = browserChoice("slopify.notifications.browser", false);
+export const browserNotificationsOn = choice.on;
+export const setBrowserNotifications = choice.set;
+export const onBrowserNotificationsChange = choice.onChange;
 
 export function notificationsSupported(): boolean {
   return typeof window !== "undefined" && "Notification" in window;
@@ -18,37 +21,6 @@ export function notificationsSupported(): boolean {
 
 export function notificationPermission(): NotificationPermission | "unsupported" {
   return notificationsSupported() ? Notification.permission : "unsupported";
-}
-
-export function browserNotificationsOn(): boolean {
-  try {
-    return window.localStorage.getItem(preferenceKey) === "on";
-  } catch {
-    return false;
-  }
-}
-
-export function setBrowserNotifications(on: boolean): void {
-  try {
-    if (on) window.localStorage.setItem(preferenceKey, "on");
-    else window.localStorage.removeItem(preferenceKey);
-  } catch {
-    // Without storage the choice can't be kept; the toggle reads back off and says so.
-  }
-  for (const listener of listeners) listener();
-}
-
-// Fires on this tab's own changes and on another tab's (the `storage` event).
-export function onBrowserNotificationsChange(listener: () => void): () => void {
-  listeners.add(listener);
-  const fromOtherTab = (event: StorageEvent): void => {
-    if (event.key === preferenceKey) listener();
-  };
-  window.addEventListener("storage", fromOtherTab);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", fromOtherTab);
-  };
 }
 
 export function browserNotificationsReady(): boolean {

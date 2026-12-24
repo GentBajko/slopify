@@ -1,4 +1,4 @@
-import { errorText, internalError } from "../../kernel/errors.js";
+import { internalError } from "../../kernel/errors.js";
 import { withLanguage, wordTimingUnavailable } from "../../kernel/ports/languages.js";
 import { editSettings } from "../../kernel/ports/settings-places.js";
 import type { StageContext } from "../../kernel/runner/index.js";
@@ -8,7 +8,6 @@ import { usesFigureCards, usesShorts } from "../admission/rules.js";
 import { captionBoldFont } from "../fonts/coverage.js";
 import { masterGoal } from "../loudness/model.js";
 import type { RevisionView } from "../revisions/model.js";
-import { assetPathOrUndefined } from "../revisions/mutation-assets.js";
 import type { PreparedOutput } from "../revisions/publication-model.js";
 import { readyOutput } from "../revisions/view.js";
 import { clipWords } from "../shorts/captions.js";
@@ -32,7 +31,7 @@ import {
 } from "../shorts/pick.js";
 import { checkImagePrompts } from "../shorts/prompts.js";
 import { renderShort, type ShortMusic } from "../shorts/render.js";
-import { allocateAsset, discardPreparedAssets, sealAsset, writeAsset } from "../storage/assets.js";
+import { allocateAsset, discardPreparedAssets, sealAsset } from "../storage/assets.js";
 import { outputPath, projectDir } from "../storage/layout.js";
 import type { AudioSegment } from "../video/edit-list.js";
 import { probeDurationMs } from "../video/ffmpeg.js";
@@ -42,9 +41,9 @@ import { onBodyClock, shortsPickKey } from "./recipe-shorts.js";
 import { type ExportExecutionDeps, exportMachine, warningsOf } from "./runtime-export.js";
 import { figureShots } from "./runtime-export-edit.js";
 import { type ExportSnapshot, exportSnapshot, revisionAudio } from "./runtime-export-inputs.js";
-import { imageCall } from "./runtime-image.js";
+import { ownAudio } from "./runtime-own-audio.js";
 import { workLlm } from "./runtime-plan.js";
-import { softenIfAsked } from "./runtime-provider.js";
+import { drawPicture } from "./runtime-provider.js";
 import { preparedResult, preparedTexts, publishResult } from "./runtime-publication.js";
 import { readTimingWords } from "./runtime-subtitles.js";
 import { clearSoftening } from "./soften.js";
@@ -287,20 +286,9 @@ async function image(
   if (input.kind !== "image") throw setupError();
   const wrapped = providers.forPiece(piece.id);
   const label = `Short ${String(clip.number)} image ${String(index)}`;
-  // Soften and retry reworded this still's refused prompt: draw that one instead.
-  const softened = await softenIfAsked(deps, context, wrapped, piece, input.prompt, label);
-  if (softened === "held") return "held";
-  const prompt = softened ?? input.prompt;
-  const made = await wrapped.image(
-    imageCall(deps, context.work.projectId, { ...input, prompt }, label),
-  );
-  if (!made.ok) return "held";
-  const asset = writeAsset(
-    deps,
-    context.work.projectId,
-    made.value.mime === "image/jpeg" ? "short-image.jpg" : "short-image.png",
-    made.value.bytes,
-  );
+  const drawn = await drawPicture(deps, context, wrapped, piece, input, label, "short-image");
+  if (drawn === "held") return "held";
+  const { asset, prompt } = drawn;
   const output = preparedResult(deps, context, piece, "short_image", asset, null, {
     short: clip.number,
     sentences: [clip.first, clip.last],
@@ -310,7 +298,7 @@ async function image(
     model: input.model,
   });
   await publishResult(deps, context, piece, [output], { prompt }, asset);
-  if (softened !== undefined) clearSoftening(deps.db, context.work.projectId, [piece.key]);
+  if (drawn.softened) clearSoftening(deps.db, context.work.projectId, [piece.key]);
   return "done";
 }
 
@@ -486,20 +474,11 @@ async function backgroundMusic(
   const shorts = view.revision.config.shorts;
   if (assetId === undefined || shorts === undefined) return undefined;
   const fix = `Choose another file under Background music in ${editSettings.shorts}, or remove the music, then Try again.`;
-  const saved = assetPathOrUndefined(deps, context.work.projectId, assetId);
-  if (saved === undefined)
-    throw new Error(`The shorts' background music file is no longer in the project. ${fix}`);
-  const path = outputPath(deps.paths, context.work.projectId, saved);
-  let durationMs: number;
-  try {
-    durationMs = await probeDurationMs(deps.ffmpeg, path, context.signal, deps.log);
-  } catch (error) {
-    context.signal.throwIfAborted();
-    throw new Error(
-      `The shorts' background music couldn't be read as audio (${errorText(error)}). ${fix}`,
-    );
-  }
-  if (durationMs <= 0) throw new Error(`The shorts' background music file holds no sound. ${fix}`);
+  const path = await ownAudio(deps, context, assetId, {
+    name: "The shorts' background music",
+    file: "The shorts' background music file",
+    fix,
+  });
   return { path, volume: musicVolumeOf(shorts) };
 }
 

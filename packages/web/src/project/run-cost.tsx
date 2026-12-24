@@ -9,7 +9,7 @@ import type {
 import { isSampleStandIn, providers as services } from "@app/slices/settings/model.js";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { TimerIcon } from "lucide-react";
-import { type ReactElement, useEffect, useState } from "react";
+import type { ReactElement } from "react";
 import { useApp } from "@/app-context";
 import { Callout } from "@/components/kit/callout";
 import { SectionHead } from "@/components/kit/section-head";
@@ -17,6 +17,7 @@ import { type Column, DataTable, Meter, Stat, Stats } from "@/components/kit/sta
 import { usd, wholeNumber } from "@/lib/format";
 import { modelsQuery } from "@/lib/models";
 import { stageWords } from "@/lib/stage-words";
+import { useNow } from "@/lib/use-now";
 import { runCostQuery } from "@/queries";
 import { accountLine, shareLabel, shareLine, shareValue, windowName } from "./plan-share.js";
 
@@ -63,12 +64,7 @@ export function RunClock({
   const run = cost?.run ?? null;
   const running = status === "running";
   const on = run?.current === true && !ended.has(status);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [running]);
+  const now = useNow(running);
   if (!on || run === null) return null;
   // While a step runs the clock counts every second from the last reading; the page reads the
   // server's figure again every 20 seconds, so it never drifts far. While the project only waits

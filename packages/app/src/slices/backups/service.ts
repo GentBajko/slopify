@@ -1,6 +1,8 @@
 import { statfs } from "node:fs/promises";
+import { localTimeZone } from "../../kernel/clock.js";
 import { errnoCode } from "../../kernel/errors.js";
 import type { Log } from "../../kernel/log.js";
+import { byteSize } from "../../kernel/words.js";
 import {
   BackupBusyError,
   type BackupDeps,
@@ -55,7 +57,7 @@ export interface BackupService {
 export function createBackupService(deps: BackupServiceDeps): BackupService {
   let current: { readonly abort: AbortController; readonly done: Promise<void> } | undefined;
   let stopped = false;
-  const zone = deps.serverTimeZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  const zone = deps.serverTimeZone ?? localTimeZone();
   const config = (): BackupConfig => readConfig(deps.db, zone);
   const folderOf = (value: BackupConfig): string => effectiveFolder(deps.paths, value.folder);
 
@@ -337,7 +339,7 @@ export function explain(
   if (signal?.aborted === true && error === signal.reason)
     return "The backup was not saved: Slopify stopped while writing it, and the unfinished file was removed. It runs again after Slopify starts.";
   if (error instanceof NoSpaceError)
-    return `The backup was not saved: it needs about ${bytes(error.needed)}, but the disk holding ${folder} has ${bytes(error.free)} free. Free up space there, lower "Keep last" in Settings → Backup & storage, or pick another Folder.`;
+    return `The backup was not saved: it needs about ${byteSize(error.needed)}, but the disk holding ${folder} has ${byteSize(error.free)} free. Free up space there, lower "Keep last" in Settings → Backup & storage, or pick another Folder.`;
   switch (errnoCode(error)) {
     case "ENOSPC":
     case "EDQUOT":
@@ -359,15 +361,4 @@ export function explain(
   )
     return `The backup was not saved: a project file changed while it was being copied. ${again}.`;
   return `The backup was not saved because of an unexpected error. ${again}; if it keeps failing, use Download diagnostics in Settings and report it.`;
-}
-
-function bytes(value: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let amount = value;
-  let unit = 0;
-  while (amount >= 1024 && unit < units.length - 1) {
-    amount /= 1024;
-    unit += 1;
-  }
-  return `${amount >= 10 || unit === 0 ? amount.toFixed(0) : amount.toFixed(1)} ${units[unit]}`;
 }

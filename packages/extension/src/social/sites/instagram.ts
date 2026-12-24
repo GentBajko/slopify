@@ -1,4 +1,5 @@
 import { setFiles } from "../../fill.js";
+import { fillAltTexts } from "../alt-texts.js";
 import { findAllIn, findIn, labelOf, missingOf, type SiteSelectors, switchNear } from "../find.js";
 import { RefusedClick } from "../guard.js";
 import { siteMatches } from "../matches.js";
@@ -14,7 +15,6 @@ import {
   postText,
   type Site,
   type SiteReport,
-  setTextValue,
   startsLike,
   switchOn,
   typedNote,
@@ -247,27 +247,17 @@ async function aiSwitch(context: FillContext): Promise<Note> {
 }
 
 async function altTexts(context: FillContext, alts: readonly string[]): Promise<Note> {
-  const { doc, waits, press } = context;
+  const { doc, press } = context;
   if (findAllIn(doc, selectors.alt).length === 0) {
     const open = findIn(doc, selectors.accessibility);
     if (open !== null) press(clickable(open));
   }
-  const boxes = await until(waits, () => {
-    const found = findAllIn(doc, selectors.alt);
-    return found.length > 0 ? found : null;
-  });
-  if (boxes === null)
-    return {
-      ok: false,
-      message:
-        "Slopify didn't find Instagram's alt text boxes. Open Accessibility under the caption and paste each picture's text (Copy has them, one per line).",
-      copy: alts.join("\n"),
-    };
-  alts.forEach((alt, index) => {
-    const box = boxes[index];
-    if (box !== undefined && alt !== "") setTextValue(box as HTMLInputElement, alt);
-  });
-  return { ok: true, message: "Alt text filled." };
+  return fillAltTexts(
+    context,
+    selectors.alt,
+    alts,
+    "Slopify didn't find Instagram's alt text boxes. Open Accessibility under the caption and paste each picture's text (Copy has them, one per line).",
+  );
 }
 
 function published(doc: Document): Published | null {

@@ -253,13 +253,13 @@ export function CalendarRoute({
   );
   // The channel shown's, as the tab lists them.
   const scheduleCount = liveSchedules.length;
-  const planned = `${String(allRuns.length)} ${allRuns.length === 1 ? "video" : "videos"} planned ${shift === 0 ? `in the next ${String(weeks)} weeks` : windowLabel}`;
+  const planned = `${plural(allRuns.length, "video")} planned ${shift === 0 ? `in the next ${String(weeks)} weeks` : windowLabel}`;
 
   return (
     <div data-tour="calendar">
       <PageHeader
         title="Calendar"
-        meta={`${planned}${queued === 0 ? "" : ` · ${String(queued)} ${queued === 1 ? "topic" : "topics"} queued`}`}
+        meta={`${planned}${queued === 0 ? "" : ` · ${plural(queued, "topic")} queued`}`}
         actions={
           <>
             <ChannelPicker />

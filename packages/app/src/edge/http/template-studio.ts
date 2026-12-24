@@ -5,6 +5,7 @@ import { z } from "zod";
 import { designBudgetRoom } from "../../slices/designs/budget.js";
 import type { DraftReviewDeps } from "../../slices/play-drafts/model.js";
 import { playDraftDocumentSchema } from "../../slices/play-drafts/schema.js";
+import { templateGone } from "../../slices/project-templates/gone.js";
 import { templateById } from "../../slices/project-templates/repo.js";
 import { readSettings } from "../../slices/settings/playback.js";
 import { providerStatuses } from "../../slices/settings/readiness.js";
@@ -150,9 +151,6 @@ function refusedWithQuote(
   });
 }
 
-const missingTemplate =
-  "This template no longer exists; it may have been deleted. Go to Templates to see your templates.";
-
 function service(deps: AppDeps): TemplateStudioService {
   return (
     deps.templateStudio ?? {
@@ -193,6 +191,11 @@ export function templateStudioRoutes(deps: AppDeps) {
   const read = studioDeps(deps, studio);
   const review = studio.review ?? deps.drafts;
   const acks = studio.acks ?? createUnknownAcks();
+  // Work was queued for a template's sample: start on it, and tell the open pages.
+  const sampleQueued = (templateId: string): void => {
+    studio.wake();
+    deps.hub.emitGlobal({ type: "template.sample", templateId });
+  };
   const sayDeps = { db: deps.db, paths: deps.paths, ids: deps.ids, clock: deps.clock };
   const gone = (c: Context, detail: string) => problem(c, { status: 404, detail });
   const settingsView = () => {
@@ -331,7 +334,7 @@ export function templateStudioRoutes(deps: AppDeps) {
       // Voice → Say it as: the names the sample's script says, each with its first line.
       .get("/:id/pronunciations", zValidator("param", param, onInvalid), (c) => {
         const id = c.req.valid("param").id;
-        if (templateById(deps.db, id) === undefined) return gone(c, missingTemplate);
+        if (templateById(deps.db, id) === undefined) return gone(c, templateGone);
         return c.json(pronunciationsOf(sayDeps, id));
       })
       // What voicing the sample's lines that say a word again, the new way, costs.
@@ -359,8 +362,7 @@ export function templateStudioRoutes(deps: AppDeps) {
           const id = c.req.valid("param").id;
           const result = await sayItAs({ ...sayDeps, review, acks }, id, c.req.valid("json"));
           if (!result.ok) return refusedWithQuote(c, result);
-          if (result.value.queued) studio.wake();
-          deps.hub.emitGlobal({ type: "template.sample", templateId: id });
+          if (result.value.queued) sampleQueued(id);
           return c.json(result.value);
         },
       )
@@ -415,8 +417,7 @@ export function templateStudioRoutes(deps: AppDeps) {
           );
           if (!result.ok) return refusedWithQuote(c, result);
           if (!result.value.replayed) {
-            studio.wake();
-            deps.hub.emitGlobal({ type: "template.sample", templateId: id });
+            sampleQueued(id);
           }
           return c.json(result.value);
         },
@@ -435,8 +436,7 @@ export function templateStudioRoutes(deps: AppDeps) {
             c.req.valid("json"),
           );
           if (!result.ok) return refusedWithQuote(c, result);
-          studio.wake();
-          deps.hub.emitGlobal({ type: "template.sample", templateId: id });
+          sampleQueued(id);
           return c.json(result.value);
         },
       )
@@ -454,8 +454,7 @@ export function templateStudioRoutes(deps: AppDeps) {
             c.req.valid("json"),
           );
           if (!result.ok) return refusedWithQuote(c, result);
-          studio.wake();
-          deps.hub.emitGlobal({ type: "template.sample", templateId: id });
+          sampleQueued(id);
           return c.json(result.value);
         },
       )
@@ -472,8 +471,7 @@ export function templateStudioRoutes(deps: AppDeps) {
             c.req.valid("json"),
           );
           if (!result.ok) return refusedStudio(c, result);
-          studio.wake();
-          deps.hub.emitGlobal({ type: "template.sample", templateId: id });
+          sampleQueued(id);
           return c.json({ queued: true, ...result.value }, 202);
         },
       )
@@ -481,7 +479,7 @@ export function templateStudioRoutes(deps: AppDeps) {
       // version, queued behind any other template's and made in the background.
       .post("/:id/free-samples", zValidator("param", param, onInvalid), (c) => {
         const template = templateById(deps.db, c.req.valid("param").id);
-        if (template === undefined) return gone(c, missingTemplate);
+        if (template === undefined) return gone(c, templateGone);
         enqueueJob(deps.db, {
           templateId: template.id,
           templateVersion: template.version,
@@ -489,8 +487,7 @@ export function templateStudioRoutes(deps: AppDeps) {
           kind: "free",
           requestedAt: deps.clock.now().toISOString(),
         });
-        studio.wake();
-        deps.hub.emitGlobal({ type: "template.sample", templateId: template.id });
+        sampleQueued(template.id);
         return c.json({ queued: true, version: template.version }, 202);
       })
       .get(
@@ -499,7 +496,7 @@ export function templateStudioRoutes(deps: AppDeps) {
         (c) => {
           const { id, file } = c.req.valid("param");
           const template = templateById(deps.db, id);
-          if (template === undefined) return gone(c, missingTemplate);
+          if (template === undefined) return gone(c, templateGone);
           const notMade =
             "This loudness sample isn't made yet. Open Edit template and press Make sample.";
           if (file === "before.mp3") {
@@ -561,20 +558,19 @@ export function templateStudioRoutes(deps: AppDeps) {
             c.req.valid("json"),
           );
           if (!result.ok) return refusedWithQuote(c, result);
-          studio.wake();
-          deps.hub.emitGlobal({ type: "template.sample", templateId: id });
+          sampleQueued(id);
           return c.json(result.value, 202);
         },
       )
       .get("/:id/bakeoff", zValidator("param", param, onInvalid), (c) => {
         const id = c.req.valid("param").id;
-        if (templateById(deps.db, id) === undefined) return gone(c, missingTemplate);
+        if (templateById(deps.db, id) === undefined) return gone(c, templateGone);
         return c.json({ bakeoff: bakeoffView(deps, id) });
       })
       // Discard: the copies and what they made go; today's spend on them still counts.
       .delete("/:id/bakeoff", zValidator("param", param, onInvalid), (c) => {
         const id = c.req.valid("param").id;
-        if (templateById(deps.db, id) === undefined) return gone(c, missingTemplate);
+        if (templateById(deps.db, id) === undefined) return gone(c, templateGone);
         const result = discardBakeoff(deps, id);
         if (!result.ok) return refusedStudio(c, result);
         deps.hub.emitGlobal({ type: "template.sample", templateId: id });
@@ -604,7 +600,7 @@ export function templateStudioRoutes(deps: AppDeps) {
       // The samples an imported pack came with, shown in the studio until it makes its own.
       .get("/:id/pack-samples", zValidator("param", param, onInvalid), (c) => {
         const id = c.req.valid("param").id;
-        if (templateById(deps.db, id) === undefined) return gone(c, missingTemplate);
+        if (templateById(deps.db, id) === undefined) return gone(c, templateGone);
         return c.json({
           samples: packSamples(deps.paths, id).map((sample) => ({
             role: sample.role,
@@ -635,7 +631,7 @@ export function templateStudioRoutes(deps: AppDeps) {
       )
       .get("/:id/document.pdf", zValidator("param", param, onInvalid), (c) => {
         const template = templateById(deps.db, c.req.valid("param").id);
-        if (template === undefined) return gone(c, missingTemplate);
+        if (template === undefined) return gone(c, templateGone);
         return media(
           c,
           studio.documentFile?.(studio.free.documentHashOf(template.document)),

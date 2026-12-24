@@ -1,7 +1,7 @@
 import type { BackupConfigInput, BackupView } from "@app/slices/backups/model.js";
 import { fileSize } from "@app/slices/storage/consequences.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { readBackups, runBackupNow, saveBackups } from "@/api";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
@@ -11,15 +11,13 @@ import { SectionHead } from "@/components/kit/section-head";
 import { Switch } from "@/components/kit/switch";
 import { useToast } from "@/components/kit/toast";
 import { UnsavedStatus } from "@/components/save-state";
-import { SavedTick, savedTickMs } from "@/components/saved-tick";
+import { SavedTick, useSavedTick } from "@/components/saved-tick";
+import { dateAndTime } from "@/lib/format";
+import { browserZone } from "@/lib/zoned";
 
 export const backupsQueryKey = ["backups"] as const;
 const keepMin = 1;
 const keepMax = 30;
-
-function browserTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
 
 // The same bounds the server checks (slices/backups/model.ts), so Save refuses what it would.
 export function keepProblem(value: string): string | undefined {
@@ -71,7 +69,7 @@ export function BackupSettings() {
     refetchInterval: (query) => (query.state.data?.running === true ? 2000 : false),
   });
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useSavedTick();
   const save = useMutation({
     mutationFn: (config: BackupConfigInput) => saveBackups(api, config),
     onSuccess: (view) => {
@@ -93,12 +91,6 @@ export function BackupSettings() {
   });
   const run = useBackUpNow();
 
-  useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), savedTickMs);
-    return () => clearTimeout(timer);
-  }, [saved]);
-
   const view = backups.data;
   const current = draft ?? (view === undefined ? undefined : draftOf(view));
   const keepError = current === undefined ? undefined : keepProblem(current.keep);
@@ -109,7 +101,7 @@ export function BackupSettings() {
     save.mutate({
       enabled: current.enabled,
       time: current.time,
-      timeZone: browserTimeZone(),
+      timeZone: browserZone(),
       keep: Number(current.keep.trim()),
       folder: current.folder.trim() === "" ? null : current.folder.trim(),
     });
@@ -172,7 +164,7 @@ export function BackupSettings() {
               toggle.mutate({
                 enabled: next,
                 time: view.config.time,
-                timeZone: browserTimeZone(),
+                timeZone: browserZone(),
                 keep: view.config.keep,
                 folder: view.config.folder,
               });
@@ -196,7 +188,7 @@ export function BackupSettings() {
               <div className="grid items-start gap-6 md:grid-cols-2">
                 <Field
                   label="Time of day"
-                  help={`${browserTimeZone()} time. A backup waits while videos are being made.`}
+                  help={`${browserZone()} time. A backup waits while videos are being made.`}
                 >
                   <Input
                     type="time"
@@ -280,7 +272,7 @@ function sameDraft(a: Draft, b: Draft): boolean {
 }
 
 function when(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return dateAndTime.format(new Date(iso));
 }
 
 export function lastLine(view: BackupView): string {

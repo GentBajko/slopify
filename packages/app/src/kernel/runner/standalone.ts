@@ -10,6 +10,7 @@ import type { Registry } from "../ports/registry.js";
 import { type AttemptOptions, attempt, type ProviderCall } from "./attempt.js";
 import type { AttemptStore } from "./attempt-repo.js";
 import type { ProviderUse, StandaloneMeter, StandaloneUse } from "./meter.js";
+import { tokensOf } from "./meter.js";
 import { type ModelAccessRecorder, observed } from "./model-access.js";
 
 // Provider calls that belong to no project: a schedule's topic generation, a channel's episode
@@ -85,7 +86,7 @@ export async function standaloneLlm(
     kind: "llm",
     provider: call.provider,
     model: answer.usage?.model ?? call.model,
-    ...tokens(answer.usage ?? undefined),
+    ...tokensOf(answer.usage),
     wallMs: Math.max(0, deps.clock.now().getTime() - started),
     ...(answer.limits === undefined ? {} : { limits: answer.limits }),
   });
@@ -133,7 +134,7 @@ export async function standaloneImage(
     model: call.model,
     images: 1,
     size: call.aspect,
-    ...tokens(image.usage),
+    ...tokensOf(image.usage),
     wallMs: Math.max(0, deps.clock.now().getTime() - started),
     ...(image.limits === undefined ? {} : { limits: image.limits }),
   });
@@ -202,15 +203,6 @@ function standaloneError(error: unknown): unknown {
     .trim();
   if (kept === error.message || kept === "") return error;
   return Object.assign(new Error(kept, { cause: error }), { fault: error.fault });
-}
-
-function tokens(usage: Usage | undefined): Partial<ProviderUse> {
-  if (usage === undefined) return {};
-  return {
-    tokensIn: usage.inputTokens,
-    tokensOut: usage.outputTokens,
-    ...(usage.cachedInputTokens === undefined ? {} : { cachedTokens: usage.cachedInputTokens }),
-  };
 }
 
 // Metering never fails a call: the answer is already paid for.

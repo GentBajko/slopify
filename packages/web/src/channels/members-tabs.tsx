@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { ScheduleSummary } from "@app/slices/schedules/model.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -12,6 +13,7 @@ import { helpScope } from "@/components/kit/info-tip";
 import { ButtonLink, TextLink } from "@/components/kit/link";
 import { List, ListRow } from "@/components/kit/list-row";
 import { Status } from "@/components/kit/status";
+import { plural } from "@/lib/format";
 import { scheduleStatusLook } from "@/lib/state-words";
 import { shortDate } from "@/lib/utils";
 import { schedulesQuery } from "@/schedules/api";
@@ -105,9 +107,7 @@ export function TemplatesTab({
     try {
       await onMake(template);
     } catch (error) {
-      setProblem(
-        `${template.name} didn't open in Create: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      setProblem(`${template.name} didn't open in Create: ${errorText(error)}`);
     } finally {
       setMaking(null);
     }
@@ -251,7 +251,7 @@ export function SchedulesTab({ channelId }: { readonly channelId: string }): Rea
                   schedule.nextRunAt === null
                     ? "No next video"
                     : `Next video ${formatScheduleDate(schedule.nextRunAt, schedule.timezone)}`
-                } · ${String(schedule.items.length)} ${schedule.items.length === 1 ? "topic" : "topics"} queued`}
+                } · ${plural(schedule.items.length, "topic")} queued`}
                 actions={
                   <Status tone={scheduleStatusLook[schedule.status].tone}>
                     {scheduleStatusLook[schedule.status].word}

@@ -15,6 +15,7 @@ import { Button } from "@/components/kit/button";
 import { Callout } from "@/components/kit/callout";
 import { ReadingView } from "@/components/kit/reading-view";
 import { TabPanel, Tabs } from "@/components/kit/tabs";
+import { copyWithStatus } from "@/lib/clipboard";
 import { groupedNumber } from "@/lib/format";
 import { keys } from "@/queries";
 import { ScriptView } from "@/voices/script-view";
@@ -173,18 +174,7 @@ export function ArticleBody({ stage, companion, project, outputs, busy }: BodyPr
   };
   // One copy for the action row's Copy and the reading view's Copy section and Copy all.
   const copyMarkdown = useCallback((text: string, what: string) => {
-    if (!navigator.clipboard) {
-      setStatus({ text: `Couldn't copy the ${what}. Select the text and copy it.`, tone: "error" });
-      return;
-    }
-    void navigator.clipboard.writeText(text).then(
-      () => setStatus({ text: `Copied the ${what} as Markdown.`, tone: "success" }),
-      () =>
-        setStatus({
-          text: `Couldn't copy the ${what}. Select the text and copy it.`,
-          tone: "error",
-        }),
-    );
+    void copyWithStatus(text, what, " as Markdown").then(setStatus);
   }, []);
   const copy = (part: Part) => copyMarkdown(copyText[part], names[part]);
 

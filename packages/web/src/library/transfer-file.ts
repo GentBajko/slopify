@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import {
   type ImportOutcome,
   type LibraryFile,
@@ -5,18 +6,14 @@ import {
   type SkippedItem,
 } from "@app/slices/library/transfer.js";
 import { counted } from "@/components/selection";
+import { saveFile } from "@/lib/save-file";
 
 // Export and Import on the Library tabs: the file goes down as a download, comes up through a
 // file picker, and each imported item is saved through the same route as its editor, so the
 // server's rules (lint, unique names) decide what is kept.
 
 export function downloadFile(name: string, text: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+  saveFile(name, new Blob([text], { type }));
 }
 
 // "slopify-prompts-2026-10-04.json"
@@ -43,7 +40,7 @@ export async function fileText(file: File): Promise<FileText> {
   } catch (error) {
     return {
       ok: false,
-      message: `the file couldn't be read (${error instanceof Error ? error.message : String(error)}). Pick it again.`,
+      message: `the file couldn't be read (${errorText(error)}). Pick it again.`,
     };
   }
 }

@@ -1,3 +1,4 @@
+import { assTime, captionAssText } from "../video/ass-text.js";
 import { assInlineColour, type CaptionSpeakers } from "../voices/palette.js";
 import { subtitlePlacement } from "./layout.js";
 import type { SubtitleConfig, TimedWord } from "./model.js";
@@ -101,7 +102,9 @@ function speakerAss(cue: CaptionCue, speakers: CaptionSpeakers | undefined): str
   const style = styleOf(cue, speakers);
   if (style === undefined) return "";
   const colour = `{\\1c${assInlineColour(style.colour)}}`;
-  return speakers?.nameTags === true ? `${colour}{\\b1}${assText(style.name)}:{\\b0} ` : colour;
+  return speakers?.nameTags === true
+    ? `${colour}{\\b1}${captionAssText(style.name).replaceAll("\n", "\\N")}:{\\b0} `
+    : colour;
 }
 
 interface SubtitleStyle {
@@ -128,7 +131,7 @@ export function serializeAss(cues: readonly CaptionCue[], style: SubtitleStyle):
     cues
       .map(
         (cue) =>
-          `Dialogue: 0,${assStamp(cue.start)},${assStamp(cue.end)},Default,,0,0,0,,${position}${speakerAss(cue, style.speakers)}${assText(cue.text)}\n`,
+          `Dialogue: 0,${assTime(cue.start)},${assTime(cue.end)},Default,,0,0,0,,${position}${speakerAss(cue, style.speakers)}${captionAssText(cue.text).replaceAll("\n", "\\N")}\n`,
       )
       .join("") +
     (style.overlay ?? []).map((line) => `${line}\n`).join("")
@@ -137,21 +140,9 @@ export function serializeAss(cues: readonly CaptionCue[], style: SubtitleStyle):
 function markup(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
-function assText(text: string): string {
-  // Full-width alternatives stay visible and cannot open an ASS override or escape.
-  return text
-    .replaceAll("\\", "＼")
-    .replaceAll("{", "｛")
-    .replaceAll("}", "｝")
-    .replaceAll("\n", "\\N");
-}
 function stamp(seconds: number, separator: string): string {
   const ms = Math.max(0, Math.round(seconds * 1000));
   return `${String(Math.floor(ms / 3_600_000)).padStart(2, "0")}:${String(Math.floor(ms / 60_000) % 60).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}${separator}${String(ms % 1000).padStart(3, "0")}`;
-}
-function assStamp(seconds: number): string {
-  const cs = Math.max(0, Math.round(seconds * 100));
-  return `${Math.floor(cs / 360_000)}:${String(Math.floor(cs / 6000) % 60).padStart(2, "0")}:${String(Math.floor(cs / 100) % 60).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
 }
 
 // ASS colours are &HAABBGGRR, alpha 00 being opaque.

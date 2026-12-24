@@ -197,6 +197,19 @@ const errorEvent = z.object({ message: z.string() });
 export function codexLlm(deps: CodexDeps): LlmPort {
   const binary = deps.binary ?? codexBinary;
 
+  // Why a run stopped, from what Codex said: signed out, out of the plan's limits, or its words.
+  const reported = (said: string): Error => {
+    const now = (deps.now ?? (() => new Date()))();
+    return (
+      codexAccountError(said, now) ??
+      providerError({
+        kind: "other",
+        ...accessField(null, said),
+        message: cliReported(binary, redact(said), cliCheck(binary)),
+      })
+    );
+  };
+
   async function* complete(req: LlmCompletion): AsyncGenerator<LlmEvent> {
     req.signal.throwIfAborted();
     const workspace = codexWorkspace(deps.env ?? process.env);
@@ -275,36 +288,10 @@ export function codexLlm(deps: CodexDeps): LlmPort {
           return;
         }
         if (event.type === "turn.failed") {
-          const failed = cliShaped(binary, turnFailed, event.value).error.message;
-          const login = cliLoginError("codex", failed);
-          if (login) throw login;
-          const planLimit = codexPlanLimit(failed, (deps.now ?? (() => new Date()))());
-          if (planLimit !== undefined) throw codexLimitError(failed, planLimit);
-          throw providerError({
-            kind: "other",
-            ...accessField(null, failed),
-            message: cliReported(
-              binary,
-              redact(cliShaped(binary, turnFailed, event.value).error.message),
-              cliCheck(binary),
-            ),
-          });
+          throw reported(cliShaped(binary, turnFailed, event.value).error.message);
         }
         if (event.type === "error") {
-          const failed = cliShaped(binary, errorEvent, event.value).message;
-          const login = cliLoginError("codex", failed);
-          if (login) throw login;
-          const planLimit = codexPlanLimit(failed, (deps.now ?? (() => new Date()))());
-          if (planLimit !== undefined) throw codexLimitError(failed, planLimit);
-          throw providerError({
-            kind: "other",
-            ...accessField(null, failed),
-            message: cliReported(
-              binary,
-              redact(cliShaped(binary, errorEvent, event.value).message),
-              cliCheck(binary),
-            ),
-          });
+          throw reported(cliShaped(binary, errorEvent, event.value).message);
         }
       }
     } catch (error) {
@@ -401,6 +388,14 @@ export async function readingOf(
     ...(start?.length ? { before: start } : {}),
     ...(end?.length ? { after: end } : {}),
   };
+}
+
+// What Codex said, when it is about the account: signed out, or out of the plan's allowance.
+export function codexAccountError(said: string, now: Date): Error | undefined {
+  const login = cliLoginError("codex", said);
+  if (login) return login;
+  const planLimit = codexPlanLimit(said, now);
+  return planLimit === undefined ? undefined : codexLimitError(said, planLimit);
 }
 
 export function codexLimitError(message: string, planLimit: PlanLimitHit): Error {

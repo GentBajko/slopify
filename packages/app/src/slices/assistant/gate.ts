@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256 } from "../../kernel/hash.js";
 
 // "Ask first": which of Slopify's tools the assistant may only call once the person pressed
 // Allow, and how a later call is matched to that Allow. The model can't approve itself: a
@@ -225,7 +225,7 @@ export function argsHash(args: Readonly<Record<string, unknown>>): string {
       : body === undefined
         ? rest
         : { ...rest, body };
-  return createHash("sha256").update(canonical(kept)).digest("hex");
+  return sha256(canonical(kept));
 }
 
 function withoutKey(body: object): Record<string, unknown> {

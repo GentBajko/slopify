@@ -10,7 +10,7 @@ import type {
 import type { SocialAccounts, XTier } from "@app/slices/social/model.js";
 import { queryOptions } from "@tanstack/react-query";
 import type { Api } from "@/api";
-import { read } from "@/http";
+import { jsonRequest, read } from "@/http";
 
 export { castKinds, defaultChannelId } from "@app/slices/channels/model.js";
 export type { BrandKit, CastImage, CastKind, CastMember, CastVoice, Channel, ChannelSummary };
@@ -25,11 +25,6 @@ export const castKindLabels: Readonly<Record<CastKind, string>> = {
 export const channelsKey = ["channels"] as const;
 export const channelKey = (id: string) => ["channels", id] as const;
 const root = (api: Api): string => `${api.origin}/api/channels`;
-const json = (method: string, body: unknown): RequestInit => ({
-  method,
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify(body),
-});
 
 export function channelsQuery(api: Api) {
   return queryOptions({
@@ -59,7 +54,7 @@ export function channelQuery(api: Api, id: string) {
 }
 
 export async function createChannel(api: Api, id: string, name: string): Promise<Channel> {
-  return read(await api.fetch(root(api), json("POST", { id, name })));
+  return read(await api.fetch(root(api), jsonRequest("POST", { id, name })));
 }
 
 export async function saveChannel(
@@ -75,7 +70,7 @@ export async function saveChannel(
     readonly socialAccounts?: SocialAccounts;
   },
 ): Promise<Channel> {
-  return read(await api.fetch(`${root(api)}/${id}`, json("PUT", body)));
+  return read(await api.fetch(`${root(api)}/${id}`, jsonRequest("PUT", body)));
 }
 
 export async function deleteChannel(api: Api, id: string): Promise<void> {
@@ -100,7 +95,9 @@ export async function createCastMember(
   id: string,
   input: CastMemberInput,
 ): Promise<CastMember> {
-  return read(await api.fetch(`${root(api)}/${channelId}/cast`, json("POST", { id, ...input })));
+  return read(
+    await api.fetch(`${root(api)}/${channelId}/cast`, jsonRequest("POST", { id, ...input })),
+  );
 }
 
 export async function saveCastMember(
@@ -108,7 +105,7 @@ export async function saveCastMember(
   id: string,
   input: CastMemberInput & { readonly baseVersion: number },
 ): Promise<CastMember> {
-  return read(await api.fetch(`${root(api)}/cast/${id}`, json("PUT", input)));
+  return read(await api.fetch(`${root(api)}/cast/${id}`, jsonRequest("PUT", input)));
 }
 
 export async function deleteCastMember(api: Api, id: string): Promise<void> {
@@ -125,7 +122,7 @@ export async function moveCastMember(
 ): Promise<readonly CastMember[]> {
   return (
     await read<{ readonly cast: readonly CastMember[] }>(
-      await api.fetch(`${root(api)}/${channelId}/cast/move`, json("POST", { memberId, to })),
+      await api.fetch(`${root(api)}/${channelId}/cast/move`, jsonRequest("POST", { memberId, to })),
     )
   ).cast;
 }
@@ -145,7 +142,7 @@ export async function generateCastImage(
   memberId: string,
   body: { readonly prompt: string; readonly provider: string; readonly model: string },
 ): Promise<CastImage> {
-  return read(await api.fetch(`${root(api)}/cast/${memberId}/generate`, json("POST", body)));
+  return read(await api.fetch(`${root(api)}/cast/${memberId}/generate`, jsonRequest("POST", body)));
 }
 
 export async function deleteCastImage(api: Api, memberId: string, imageId: string): Promise<void> {
@@ -156,7 +153,9 @@ export async function deleteCastImage(api: Api, memberId: string, imageId: strin
 }
 
 export async function moveTemplate(api: Api, templateId: string, channelId: string): Promise<void> {
-  await read(await api.fetch(`${root(api)}/templates/${templateId}`, json("PUT", { channelId })));
+  await read(
+    await api.fetch(`${root(api)}/templates/${templateId}`, jsonRequest("PUT", { channelId })),
+  );
 }
 
 // Automatic, Always Yes or Always No for YouTube's AI disclosure; saved on its own.
@@ -165,7 +164,9 @@ export async function saveAiDisclosure(
   id: string,
   aiDisclosure: Channel["aiDisclosure"],
 ): Promise<Channel> {
-  return read(await api.fetch(`${root(api)}/${id}/ai-disclosure`, json("PUT", { aiDisclosure })));
+  return read(
+    await api.fetch(`${root(api)}/${id}/ai-disclosure`, jsonRequest("PUT", { aiDisclosure })),
+  );
 }
 
 export function pictureUrl(api: Api, sha256: string): string {

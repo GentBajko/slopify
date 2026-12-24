@@ -24,6 +24,7 @@ import { allowsCustomModel } from "../../slices/settings/models.js";
 import { providerStatuses } from "../../slices/settings/readiness.js";
 import { outputsOf } from "../../slices/storage/repo.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { idParam, idString } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
 import { revisionRequired } from "./refusal.js";
@@ -100,7 +101,7 @@ export function actionRoutes(deps: AppDeps) {
       "rebuild-required": 409,
     } as const;
     const messages = {
-      "no-project": "This project no longer exists. Go back to Projects to pick another.",
+      "no-project": projectGone,
       running:
         "This project is still running. Pause it and wait for the current step to stop before changing providers.",
       "not-editable":
@@ -151,7 +152,7 @@ export function actionRoutes(deps: AppDeps) {
           ? 400
           : 409;
     const messages: Record<typeof result.reason, string> = {
-      "no-project": "This project no longer exists. Go back to Projects to pick another.",
+      "no-project": projectGone,
       "no-revision":
         "The project's saved settings changed since the page loaded. Reload the page, then try again.",
       conflict:

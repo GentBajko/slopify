@@ -32,6 +32,7 @@ import {
   thumbnailInput,
   title,
 } from "./selectors.js";
+import { typeInto } from "./type-into.js";
 
 // Fills the Details step of Studio's upload dialog from one pack item, in the order Studio
 // shows the fields. First it checks that every field the item needs is on the page (pressing
@@ -675,25 +676,9 @@ export function setEditableText(element: HTMLElement, text: string): void {
   element.blur();
 }
 
-// A plain input's value, through the prototype's setter so a framework watching the property
-// sees the change, then an input event as typing would send.
+// A plain input's value, as typing would set it.
 export function setInputValue(input: HTMLInputElement, value: string): void {
-  const view = input.ownerDocument.defaultView;
-  const setter = Object.getOwnPropertyDescriptor(
-    view?.HTMLInputElement.prototype ?? HTMLInputElement.prototype,
-    "value",
-  )?.set;
-  input.focus();
-  if (setter === undefined) input.value = value;
-  else setter.call(input, value);
-  input.dispatchEvent(
-    new (view?.InputEvent ?? InputEvent)("input", {
-      bubbles: true,
-      composed: true,
-      inputType: "insertText",
-      data: value,
-    }),
-  );
+  typeInto(input, value);
 }
 
 function pressKey(input: HTMLInputElement, key: string): void {

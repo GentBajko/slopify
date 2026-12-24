@@ -16,7 +16,7 @@ import {
   type RecipeContext,
   type ResolvedWorkRecipe,
   recipe,
-  selectedReference,
+  savedAnswer,
 } from "./recipe-model.js";
 import { llmInput, llmInputFingerprint } from "./recipe-text.js";
 
@@ -196,9 +196,7 @@ export function imageScenes(
   };
 }
 
-// The scenes saved for this request. The request carries the model's thinking settings from
-// the catalogue, which the plan without a catalogue has not got, so either fingerprint
-// matches (like the shorts' saved prompts).
+// The scenes saved for this request.
 function savedScenes(
   context: RecipeContext,
   value: ResolvedWorkRecipe,
@@ -206,24 +204,6 @@ function savedScenes(
 ):
   | { readonly scenes: readonly string[]; readonly details?: readonly SceneDetails[] | undefined }
   | undefined {
-  const logical =
-    context.catalogue === undefined || value.input.kind !== "llm"
-      ? value.fingerprint
-      : recipe(
-          { content: context.content },
-          value.key,
-          value.stage,
-          { ...value.input, thinkingConfig: null },
-          value.dependsOn,
-        ).fingerprint;
-  const piece = context.manifest.pieces.find(
-    (row) =>
-      row.key === value.key &&
-      selectedReference(row) &&
-      row.piece.state === "done" &&
-      (row.fingerprint === value.fingerprint || row.fingerprint === logical),
-  );
-  if (piece?.piece.payload == null) return undefined;
   const parsed = z
     .object({
       scenes: z.array(z.string()),
@@ -231,7 +211,7 @@ function savedScenes(
         .array(z.object({ setting: z.string().optional(), mood: z.string().optional() }))
         .optional(),
     })
-    .safeParse(JSON.parse(piece.piece.payload));
+    .safeParse(savedAnswer(context, value));
   if (!parsed.success || parsed.data.scenes.length !== count) return undefined;
   return {
     scenes: parsed.data.scenes,

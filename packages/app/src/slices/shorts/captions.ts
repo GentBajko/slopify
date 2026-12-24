@@ -1,4 +1,6 @@
+import { toMillis } from "../../kernel/numbers.js";
 import type { TimedWord } from "../../kernel/ports/subtitles.js";
+import { assTime, captionAssText } from "../video/ass-text.js";
 
 // The shorts' captions: big, centred a little below the middle of the 9:16 frame, two to
 // four words on screen at a time, and the word being spoken drawn in a strong colour. Built
@@ -51,8 +53,8 @@ export function fasterWords(words: readonly TimedWord[], speed: number): readonl
   if (speed === 1) return words;
   return words.map((word) => ({
     ...word,
-    start: millis(word.start / speed),
-    end: millis(word.end / speed),
+    start: toMillis(word.start / speed),
+    end: toMillis(word.end / speed),
   }));
 }
 
@@ -68,8 +70,8 @@ export function clipWords(
     .filter((word) => (word.start + word.end) / 2 >= start && (word.start + word.end) / 2 <= end)
     .map((word) => ({
       text: word.text.replace(/\s+/g, " ").trim(),
-      start: millis(clamp(word.start - start, 0, length)),
-      end: millis(clamp(word.end - start, 0, length)),
+      start: toMillis(clamp(word.start - start, 0, length)),
+      end: toMillis(clamp(word.end - start, 0, length)),
     }))
     .filter((word) => word.text !== "" && word.end > word.start);
 }
@@ -183,7 +185,7 @@ export function shortCaptionsAss(words: readonly TimedWord[], style: ShortCaptio
     title === undefined
       ? []
       : [
-          `Dialogue: 1,${assStamp(0)},${assStamp(title.seconds)},Title,,0,0,0,,{\\an8\\pos(${String(style.width / 2)},${String(Math.round(style.height * titleTop))})}${title.lines.map(assText).join("\\N")}\n`,
+          `Dialogue: 1,${assTime(0)},${assTime(title.seconds)},Title,,0,0,0,,{\\an8\\pos(${String(style.width / 2)},${String(Math.round(style.height * titleTop))})}${title.lines.map(captionAssText).join("\\N")}\n`,
         ];
   for (const [at, group] of groups.entries()) {
     const next = groups[at + 1]?.[0];
@@ -196,13 +198,13 @@ export function shortCaptionsAss(words: readonly TimedWord[], style: ShortCaptio
       const text = group
         .map(
           (one, place) =>
-            `${assText(one.text)}${lines.has(place) ? "\\N" : place < group.length - 1 ? " " : ""}`,
+            `${captionAssText(one.text)}${lines.has(place) ? "\\N" : place < group.length - 1 ? " " : ""}`,
         )
         .join("");
       const from = group[0]?.start ?? last.start;
       if (shown > from)
         events.push(
-          `Dialogue: 0,${assStamp(from)},${assStamp(shown)},Short,,0,0,0,,${position}${text}\n`,
+          `Dialogue: 0,${assTime(from)},${assTime(shown)},Short,,0,0,0,,${position}${text}\n`,
         );
       continue;
     }
@@ -212,7 +214,7 @@ export function shortCaptionsAss(words: readonly TimedWord[], style: ShortCaptio
       if (to <= from) continue;
       const text = group
         .map((one, place) => {
-          const escaped = assText(one.text);
+          const escaped = captionAssText(one.text);
           const shownWord =
             place === index
               ? `{\\c${spoken}&\\fscx108\\fscy108}${escaped}{\\c${white}&\\fscx100\\fscy100}`
@@ -220,9 +222,7 @@ export function shortCaptionsAss(words: readonly TimedWord[], style: ShortCaptio
           return `${shownWord}${lines.has(place) ? "\\N" : place < group.length - 1 ? " " : ""}`;
         })
         .join("");
-      events.push(
-        `Dialogue: 0,${assStamp(from)},${assStamp(to)},Short,,0,0,0,,${position}${text}\n`,
-      );
+      events.push(`Dialogue: 0,${assTime(from)},${assTime(to)},Short,,0,0,0,,${position}${text}\n`);
     }
   }
   return header + events.join("");
@@ -295,20 +295,6 @@ function splitAt(texts: readonly string[], breaks: ReadonlySet<number>): readonl
     if (breaks.has(at)) lines.push([]);
   }
   return lines.map((line) => line.join(" "));
-}
-
-function assText(text: string): string {
-  // Full-width alternatives stay visible and cannot open an ASS override or escape.
-  return text.replaceAll("\\", "＼").replaceAll("{", "｛").replaceAll("}", "｝");
-}
-
-function assStamp(seconds: number): string {
-  const cs = Math.max(0, Math.round(seconds * 100));
-  return `${String(Math.floor(cs / 360_000))}:${String(Math.floor(cs / 6000) % 60).padStart(2, "0")}:${String(Math.floor(cs / 100) % 60).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
-}
-
-function millis(seconds: number): number {
-  return Math.round(seconds * 1000) / 1000;
 }
 
 function clamp(value: number, low: number, high: number): number {

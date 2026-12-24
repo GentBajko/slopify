@@ -1,5 +1,5 @@
 import { chmodSync, mkdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export interface Paths {
   readonly dataDir: string;
@@ -120,5 +120,13 @@ export function subtitleModelDir(dataDir: string, language = "en"): string {
     dataDir,
     "models",
     language === "en" ? "english-subtitles" : "multilingual-subtitles",
+  );
+}
+
+// Whether `path` is `root` itself or anything under it, by name alone (links are not followed).
+export function isInside(root: string, path: string): boolean {
+  const inside = relative(root, path);
+  return (
+    inside === "" || (inside !== ".." && !inside.startsWith(`..${sep}`) && !isAbsolute(inside))
   );
 }

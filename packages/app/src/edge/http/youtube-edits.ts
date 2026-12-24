@@ -14,6 +14,7 @@ import {
 import { descriptionMaxCharacters } from "../../slices/youtube/model.js";
 import { channelLinksProblem } from "../../slices/youtube/placeholders.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { onInvalid, problem } from "./problem.js";
 import { channelLinksBody } from "./settings.js";
 
@@ -26,13 +27,11 @@ const fieldBody = z.object({
   base: z.string().max(descriptionMaxCharacters * 4),
 });
 
-const gone = "This project no longer exists. Go back to Projects to pick another.";
-
 // The project page's hand edits to the YouTube description (`slices/youtube/edits.ts`). The
 // server keeps them; the page applies the merge rules to the text it shows.
 export function youtubeEditRoutes(deps: AppDeps) {
   const exists = (id: string) => projectExists(deps.db, id);
-  const missing = (c: Context) => problem(c, { status: 404, detail: gone });
+  const missing = (c: Context) => problem(c, { status: 404, detail: projectGone });
   const now = () => deps.clock.now().toISOString();
 
   return (

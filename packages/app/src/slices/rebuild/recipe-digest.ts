@@ -7,7 +7,7 @@ import {
   type RecipeContext,
   type ResolvedWorkRecipe,
   recipe,
-  selectedReference,
+  savedAnswer,
 } from "./recipe-model.js";
 import { llmInput, llmInputFingerprint } from "./recipe-text.js";
 import { keywordBodies } from "./recipe-validation.js";
@@ -52,28 +52,10 @@ export function keywordDigest(
   };
 }
 
-// The digest saved for this request, by either fingerprint (see `savedScenes`).
+// The digest saved for this request.
 function savedDigest(context: RecipeContext, value: ResolvedWorkRecipe): Digest | undefined {
-  const logical =
-    context.catalogue === undefined || value.input.kind !== "llm"
-      ? value.fingerprint
-      : recipe(
-          { content: context.content },
-          value.key,
-          value.stage,
-          { ...value.input, thinkingConfig: null },
-          value.dependsOn,
-        ).fingerprint;
-  const piece = context.manifest.pieces.find(
-    (row) =>
-      row.key === value.key &&
-      selectedReference(row) &&
-      row.piece.state === "done" &&
-      (row.fingerprint === value.fingerprint || row.fingerprint === logical),
-  );
-  if (piece?.piece.payload == null) return undefined;
-  const payload = JSON.parse(piece.piece.payload) as { digest?: unknown };
-  const digest = payload.digest;
+  const saved = savedAnswer(context, value) as { readonly digest?: unknown } | undefined;
+  const digest = saved?.digest;
   if (typeof digest !== "object" || digest === null) return undefined;
   const values: Record<string, string> = {};
   for (const name of digestNames) {

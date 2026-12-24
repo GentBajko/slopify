@@ -10,6 +10,7 @@ import { TextLink } from "@/components/kit/link";
 import { List, ListRow } from "@/components/kit/list-row";
 import { SectionHead } from "@/components/kit/section-head";
 import { useToast } from "@/components/kit/toast";
+import { plural } from "@/lib/format";
 import {
   approveAllHeldTopics,
   approveHeldTopic,
@@ -204,7 +205,7 @@ function ScheduleSuggestions({
         </List>
       )}
       <Callout
-        title={`Keeps at least ${String(schedule.topicGeneration.keepAtLeast)} ${schedule.topicGeneration.keepAtLeast === 1 ? "topic" : "topics"} queued.`}
+        title={`Keeps at least ${plural(schedule.topicGeneration.keepAtLeast, "topic")} queued.`}
       >
         {hold
           ? "New suggestions wait here for you. Change this under Schedules → Edit."

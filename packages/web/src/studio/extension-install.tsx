@@ -9,6 +9,7 @@ import { Code } from "@/components/kit/field";
 import { FileLink } from "@/components/kit/link";
 import { Segmented } from "@/components/kit/switch";
 import { useToast } from "@/components/kit/toast";
+import { copyText } from "@/lib/clipboard";
 
 const browserLabels: Readonly<Record<StudioExtensionBrowser, string>> = {
   chrome: "Chrome, Edge, Brave",
@@ -37,12 +38,11 @@ export function ExtensionInstall(): ReactElement {
   }).data?.unpacked;
   const folder = browser === "chrome" ? unpacked?.path : undefined;
   const copy = (text: string, what: string): void => {
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => notify(`${what} copied.`, "success"))
-      .catch(() =>
-        notify(`Couldn't copy the ${what.toLowerCase()}. Select it and copy it.`, "error"),
-      );
+    void copyText(text).then((copied) =>
+      copied
+        ? notify(`${what} copied.`, "success")
+        : notify(`Couldn't copy the ${what.toLowerCase()}. Select it and copy it.`, "error"),
+    );
   };
   return (
     <div className="flex flex-col gap-3">

@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import { documentThemeNameProblems } from "@app/slices/document/model.js";
 import type { DocumentTheme } from "@app/slices/document/theme.js";
 import { documentThemeSchema } from "@app/slices/document/theme-schema.js";
@@ -315,7 +316,7 @@ function Preview({ values }: { readonly values: DocumentTheme | undefined }) {
           },
           (error: unknown) => {
             if (controller.signal.aborted) return;
-            setFailure(error instanceof Error ? error.message : String(error));
+            setFailure(errorText(error));
             setState("failed");
           },
         );

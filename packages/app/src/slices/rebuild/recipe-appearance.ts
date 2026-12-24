@@ -13,7 +13,7 @@ import {
   type RecipeContext,
   type ResolvedWorkRecipe,
   recipe,
-  selectedReference,
+  savedAnswer,
 } from "./recipe-model.js";
 import { llmInput, llmInputFingerprint } from "./recipe-text.js";
 
@@ -88,31 +88,13 @@ export function imageAppearance(
   };
 }
 
-// The looks saved for this request, by either fingerprint (see `savedScenes`).
+// The looks saved for this request.
 function savedAppearance(
   context: RecipeContext,
   value: ResolvedWorkRecipe,
 ): Appearance | undefined {
-  const logical =
-    context.catalogue === undefined || value.input.kind !== "llm"
-      ? value.fingerprint
-      : recipe(
-          { content: context.content },
-          value.key,
-          value.stage,
-          { ...value.input, thinkingConfig: null },
-          value.dependsOn,
-        ).fingerprint;
-  const piece = context.manifest.pieces.find(
-    (row) =>
-      row.key === value.key &&
-      selectedReference(row) &&
-      row.piece.state === "done" &&
-      (row.fingerprint === value.fingerprint || row.fingerprint === logical),
-  );
-  if (piece?.piece.payload == null) return undefined;
-  const payload = JSON.parse(piece.piece.payload) as { appearance?: unknown };
-  const parsed = appearanceSchema.safeParse(payload.appearance);
+  const saved = savedAnswer(context, value) as { readonly appearance?: unknown } | undefined;
+  const parsed = appearanceSchema.safeParse(saved?.appearance);
   return parsed.success ? parsed.data : undefined;
 }
 

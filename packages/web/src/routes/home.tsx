@@ -24,14 +24,16 @@ import { finishedWork } from "@/home/ready";
 import { RunningMore } from "@/home/running-more";
 import { RunningProject } from "@/home/running-now";
 import { FirstVideo } from "@/home/setup";
-import { StartFromTemplate, type TemplateStart } from "@/home/templates";
+import { StartFromTemplate } from "@/home/templates";
 import { ThisWeek } from "@/home/week";
 import { type Decision, FinishedList, WorkList } from "@/home/work-list";
 import { plural } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 import { dismissFirstRun, onboardingKey, readFirstRun } from "@/onboarding/api";
 import { projectsQuery } from "@/queries";
 import { calendarQuery, schedulesQuery } from "@/schedules/api";
 import { templatesQuery } from "@/templates/api";
+import type { PlayHandoff } from "@/templates/play-handoff";
 
 const dayMs = 24 * 60 * 60_000;
 const today = new Intl.DateTimeFormat(undefined, {
@@ -61,7 +63,7 @@ export function HomeRoute({
 }: {
   // How a template opens in Create (router.tsx hands in the Play session's hooks); without it
   // Home offers no templates.
-  readonly startFrom?: TemplateStart;
+  readonly startFrom?: PlayHandoff;
 } = {}): ReactElement {
   const { api } = useApp();
   const current = useCurrentChannel();
@@ -98,11 +100,7 @@ export function HomeRoute({
     }
   }, [firstRun.data?.settle, api]);
   // A clock for the running steps' times; once a second is what the eye reads.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow();
 
   const templateChannel = useMemo(
     () => new Map((templates.data ?? []).map((one) => [one.id, one.channelId])),

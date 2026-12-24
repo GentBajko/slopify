@@ -1,3 +1,4 @@
+import { dollars } from "../../kernel/words.js";
 import {
   type AutopilotWarning,
   diskLowBytes,
@@ -50,7 +51,6 @@ export interface AutopilotSignals {
 }
 
 const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-const dollars = (value: number) => `$${value.toFixed(2)}`;
 
 // Each warning says what is wrong, why it stops the autopilot, and where the fix is. A
 // warning hidden with Hide stays hidden until its snooze ends.

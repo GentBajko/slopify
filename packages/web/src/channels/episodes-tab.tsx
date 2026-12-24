@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/kit/empty-state";
 import { Field, Input, Textarea } from "@/components/kit/field";
 import { List, ListRow } from "@/components/kit/list-row";
 import { Switch } from "@/components/kit/switch";
+import { plural } from "@/lib/format";
 import { episodeDeleteConsequence, episodeDeleteTitle } from "./delete-copy";
 import {
   deleteEpisodeMemory,
@@ -92,7 +93,7 @@ export function EpisodesTab({ channelId }: { readonly channelId: string }): Reac
           />
           <span className="text-small text-ink-2" role="status">
             {search.trim() === ""
-              ? `${String(memories.length)} ${memories.length === 1 ? "episode" : "episodes"}`
+              ? `${plural(memories.length, "episode")}`
               : `${String(found.length)} of ${String(memories.length)} match`}
           </span>
         </div>

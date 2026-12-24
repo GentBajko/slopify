@@ -9,6 +9,7 @@ import { Code, Field, Input } from "@/components/kit/field";
 import { SectionHead } from "@/components/kit/section-head";
 import { Meter } from "@/components/kit/stats";
 import { useToast } from "@/components/kit/toast";
+import { copyText } from "@/lib/clipboard";
 
 const filesQueryKey = ["storage-files"] as const;
 
@@ -100,16 +101,14 @@ export function FilesFolder({
                   variant="quiet"
                   size="small"
                   onClick={() => {
-                    const command = view.dockerCommand ?? "";
-                    void navigator.clipboard
-                      .writeText(command)
-                      .then(() => notify("Command copied.", "success"))
-                      .catch(() =>
-                        notify(
-                          "Copying failed: this browser doesn't allow it here. Select the command and copy it yourself.",
-                          "error",
-                        ),
-                      );
+                    void copyText(view.dockerCommand ?? "").then((copied) =>
+                      copied
+                        ? notify("Command copied.", "success")
+                        : notify(
+                            "Copying failed: this browser doesn't allow it here. Select the command and copy it yourself.",
+                            "error",
+                          ),
+                    );
                   }}
                 >
                   Copy command

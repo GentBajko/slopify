@@ -1,3 +1,4 @@
+import { listOf } from "../../kernel/words.js";
 // YouTube's "AI use" question (it was "Altered or synthetic content"), answered for every
 // video and short of a project. Browser-safe: the upload pack carries the answer, the channel
 // page names the setting.
@@ -88,7 +89,7 @@ export function aiDisclosureOf(input: DisclosureInput): AiDisclosure {
   if (reasons.length > 0)
     return {
       altered: true,
-      why: `Yes because ${list(reasons)}. Selecting Yes adds YouTube's AI label.`,
+      why: `Yes because ${listOf(reasons)}. Selecting Yes adds YouTube's AI label.`,
     };
   const footage =
     input.realFootage && input.kind === "video"
@@ -102,10 +103,5 @@ export function aiDisclosureOf(input: DisclosureInput): AiDisclosure {
 
 function quotedList(names: readonly string[]): string {
   const quoted = names.map((name) => `"${name}"`);
-  return `the voice${names.length === 1 ? "" : "s"} ${list(quoted)}`;
-}
-
-function list(parts: readonly string[]): string {
-  if (parts.length <= 1) return parts.join("");
-  return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1) ?? ""}`;
+  return `the voice${names.length === 1 ? "" : "s"} ${listOf(quoted)}`;
 }

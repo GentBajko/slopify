@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { diskSpaceAt, openRouterKeyLimit } from "./adapters/account-limits.js";
 import type { Catalogue } from "./catalog/schema.js";
 import type { Clock } from "./kernel/clock.js";
+import { localTimeZone } from "./kernel/clock.js";
 import { causedBy } from "./kernel/errors.js";
 import type { Log } from "./kernel/log.js";
 import type { HostCliPorts } from "./kernel/ports/host-cli.js";
@@ -59,7 +60,7 @@ export function startAutopilot(deps: {
       clock: deps.clock,
       send: deps.send,
       log: deps.log,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timeZone: localTimeZone(),
     }).catch((error: unknown) => {
       deps.log.write("error", "autopilot.weekly", { detail: causedBy(error) });
     });

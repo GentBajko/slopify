@@ -1,7 +1,8 @@
 import { readdirSync, rmSync, statSync, unlinkSync } from "node:fs";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Paths } from "../../kernel/paths.js";
+import { isInside } from "../../kernel/paths.js";
 import { adoptMarked, markerProject, projectMarker } from "./arrange.js";
 import { backupsFolderName, outputPath, stagingPath } from "./layout.js";
 import { stagedFiles as stagedRows } from "./repo.js";
@@ -54,7 +55,7 @@ export function reconcileStorage(db: DatabaseSync, paths: Paths): Reconciled {
   // A Projects folder outside the data dir (in Documents, from 3.0) is one the user browses,
   // and the system drops its own files there (.DS_Store, desktop.ini). Only folders are
   // Slopify's in it, so a loose file stays; hidden entries stay everywhere.
-  const userVisible = !within(paths.dataDir, paths.projects);
+  const userVisible = !isInside(paths.dataDir, paths.projects);
   for (const entry of readdirSync(paths.projects, { withFileTypes: true })) {
     const path = join(paths.projects, entry.name);
     // The scheduled backups' default folder: its archives belong to slices/backups, which
@@ -202,13 +203,6 @@ function filesUnder(root: string): string[] {
 }
 
 const osFiles = new Set(["desktop.ini", "thumbs.db"]);
-
-function within(root: string, path: string): boolean {
-  const inside = relative(root, path);
-  return (
-    inside === "" || (inside !== ".." && !inside.startsWith(`..${sep}`) && !isAbsolute(inside))
-  );
-}
 
 // outputs.path is stored with forward slashes; the filesystem may hand back backslashes.
 function slashed(path: string): string {

@@ -64,13 +64,6 @@ export function queuedTemplates(db: DatabaseSync): readonly string[] {
     .map((row) => String(row.template_id));
 }
 
-export function makingTemplates(db: DatabaseSync): readonly string[] {
-  return db
-    .prepare("SELECT template_id FROM design_template_samples WHERE state='making'")
-    .all()
-    .map((row) => String(row.template_id));
-}
-
 export function writeSample(db: DatabaseSync, row: SampleRow): void {
   db.prepare(
     `INSERT INTO design_template_samples (template_id,design_id,version,state,held_reason,quoted_high,updated_at)

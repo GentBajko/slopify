@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import { costPhrase } from "@app/slices/model-checks/rules.js";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useRef, useState } from "react";
@@ -57,7 +58,7 @@ export function useCheckModels(provider: string, providerName: string): CheckMod
     setPending(true);
     setMessage(undefined);
     work()
-      .catch((error: unknown) => setMessage(error instanceof Error ? error.message : String(error)))
+      .catch((error: unknown) => setMessage(errorText(error)))
       .finally(() => setPending(false));
   };
 

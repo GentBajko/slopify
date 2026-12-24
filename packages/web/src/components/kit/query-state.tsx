@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
+import { sentence } from "@/http";
 import { shortTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "./button.js";
@@ -20,11 +21,6 @@ export interface QueryLike<T> {
 }
 
 const defaultFix = "Check that Slopify is still running, then press Retry.";
-
-function sentence(message: string): string {
-  const trimmed = message.trim();
-  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
-}
 
 function RetryButton({
   onRetry,

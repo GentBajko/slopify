@@ -5,6 +5,7 @@ import { keptOf } from "@app/slices/shorts/keep.js";
 import type { ShortPick } from "@app/slices/shorts/pick.js";
 import { type ReactElement, useId } from "react";
 import { Checkbox } from "@/components/kit/field";
+import { plural } from "@/lib/format";
 
 // The finished shorts (their render ready and in use), in number order.
 export function finishedClips(
@@ -101,7 +102,7 @@ export function KeepShorts({
       {over || problem !== undefined ? (
         <p role="alert" className="text-small text-danger">
           {over
-            ? `Tick at most ${String(count)} ${count === 1 ? "short" : "shorts"}, the number of shorts set above.`
+            ? `Tick at most ${plural(count, "short")}, the number of shorts set above.`
             : problem}
         </p>
       ) : null}

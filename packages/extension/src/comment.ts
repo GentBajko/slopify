@@ -1,5 +1,9 @@
 import { browserApi } from "./browser.js";
 import type { FillPayload, WorkerAnswer } from "./pack.js";
+import { lookUntil, sleep } from "./page-wait.js";
+
+const until = <T>(look: () => T | null | undefined, ms: number): Promise<T | null> =>
+  lookUntil(look, ms, 250);
 
 // Runs on a YouTube watch page the worker opened for a pinned comment
 // ("#slopify-comment&p=<project>&s=0"), once the video is public and only when Settings →
@@ -8,16 +12,6 @@ import type { FillPayload, WorkerAnswer } from "./pack.js";
 // page is touched.
 
 const api = browserApi();
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-async function until<T>(look: () => T | null | undefined, ms: number): Promise<T | null> {
-  for (let waited = 0; ; waited += 250) {
-    const found = look();
-    if (found !== null && found !== undefined) return found;
-    if (waited >= ms) return null;
-    await sleep(250);
-  }
-}
 
 const shown = (element: Element | null | undefined): element is HTMLElement =>
   element instanceof HTMLElement && element.isConnected && element.getClientRects().length > 0;

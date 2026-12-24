@@ -1,5 +1,6 @@
 import { browserApi } from "./browser.js";
 import { type AbMode, type FieldResult, fillStudio, openAbTest, setFiles } from "./fill.js";
+import { framedVideo } from "./framed-video.js";
 import { checkVideos, confirmedOf, type RecordedVideo, type VideoState } from "./gone.js";
 import {
   type ActivePack,
@@ -22,7 +23,6 @@ import {
   videoElementsShown,
 } from "./studio-pages.js";
 import { button, copyText, listed, toast, toastArea } from "./ui.js";
-import type { VideoAnswer, VideoRequest } from "./video-frame.js";
 
 // Runs on studio.youtube.com. When an upload dialog opens on its first step (Select files), it
 // puts in the video file of the item waiting next in Slopify, as if the person had dropped it
@@ -390,9 +390,7 @@ let picked: Element | undefined;
 let addedTo: Element | null = null;
 let lastAdded: { readonly key: string; readonly at: number } | undefined;
 
-// Hands the waiting item's video to Studio's file input. The bytes come through a hidden frame
-// of the extension's own (`video-frame.ts`), which passes the downloaded File back in one
-// message, since the worker's JSON messages can't carry a video.
+// Hands the waiting item's video to Studio's file input.
 async function addVideo(input: HTMLInputElement): Promise<void> {
   const answer = (await api.runtime.sendMessage({ type: "pack" })) as WorkerAnswer<ActivePack>;
   // Nothing waits in Slopify (or it isn't running): the dialog is the person's own upload.
@@ -410,37 +408,12 @@ async function addVideo(input: HTMLInputElement): Promise<void> {
       ? `${(video.bytes / 1024 ** 3).toFixed(1)} GB`
       : `${String(Math.max(1, Math.round(video.bytes / 1024 ** 2)))} MB`;
   toast(`Adding ${itemName(item)} (${video.filename}, ${size}) from Slopify…`, "info");
-  const frame = document.createElement("iframe");
-  frame.src = api.runtime.getURL("video-frame.html");
-  frame.hidden = true;
-  const id = crypto.randomUUID();
-  const file = await new Promise<File>((resolve, reject) => {
-    const origin = new URL(frame.src).origin;
-    const listen = (event: MessageEvent): void => {
-      if (event.origin !== origin || event.source !== frame.contentWindow) return;
-      const data = event.data as { type?: unknown } | VideoAnswer;
-      if (data.type === "slopify-video-ready") {
-        frame.contentWindow?.postMessage(
-          {
-            type: "slopify-video",
-            id,
-            projectId: pack.projectId,
-            asset: video.asset,
-            filename: video.filename,
-            contentType: video.contentType,
-          } satisfies VideoRequest,
-          origin,
-        );
-        return;
-      }
-      if (!("id" in data) || data.id !== id) return;
-      window.removeEventListener("message", listen);
-      if (data.type === "slopify-video-file") resolve(data.file);
-      else reject(new Error(data.message));
-    };
-    window.addEventListener("message", listen);
-    document.body.append(frame);
-  }).finally(() => frame.remove());
+  const file = await framedVideo({
+    projectId: pack.projectId,
+    asset: video.asset,
+    filename: video.filename,
+    contentType: video.contentType,
+  });
   if (!input.isConnected) {
     toast(
       "The upload dialog closed before the video arrived, so nothing was added. Open Upload videos again.",

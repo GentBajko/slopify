@@ -2,7 +2,7 @@ import type { ProjectSummary, Stage } from "@app/slices/admission/model.js";
 import type { CheckpointHold } from "@app/slices/reviews/holds.js";
 import type { Output } from "@app/slices/storage/model.js";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactElement, type ReactNode, use, useEffect, useState } from "react";
+import { type ReactElement, type ReactNode, use } from "react";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { type Aspect, MediaFrame, MediaGrid } from "@/components/kit/media";
@@ -10,6 +10,7 @@ import { Player } from "@/components/kit/player";
 import { SectionHead } from "@/components/kit/section-head";
 import { Meter } from "@/components/kit/stats";
 import { Steps } from "@/components/kit/steps";
+import { useNow } from "@/lib/use-now";
 import { peaksKey, readPeaks } from "@/onboarding/api";
 import { frameAspect } from "./body-images.js";
 import { OpenProjectTab } from "./fix-it.js";
@@ -150,17 +151,6 @@ function makingWords(project: ProjectSummary): string {
     : made === "audio"
       ? "Making your narration"
       : "Writing your article";
-}
-
-// A clock for the time left, ticking each second while the run goes.
-function useNow(ticking: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!ticking) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [ticking]);
-  return now;
 }
 
 function LiveArticle({

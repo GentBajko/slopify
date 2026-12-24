@@ -1,11 +1,10 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { redact } from "../../kernel/log.js";
+import { plural } from "../../kernel/words.js";
 import type {
   AllowedCall,
   AssistantTurnAccess,
@@ -37,7 +36,7 @@ import {
   text,
 } from "./call-route.js";
 import { registerFileTools } from "./file-tools.js";
-import { agentsLocalOnly, originAllowed } from "./http.js";
+import { agentsLocalOnly, answerOnce, originAllowed, rpcError } from "./http.js";
 import { registerRemakeTools } from "./remake-tools.js";
 import { type RouteTool, routeOf } from "./route-tool.js";
 import { type McpDeps, registerAttention, registerRouteTool } from "./server.js";
@@ -143,9 +142,7 @@ function detailsOf(args: Readonly<Record<string, unknown>>): string {
       parts.push(`${name}: ${String(value)}`);
     else if (Array.isArray(value)) {
       const shown = shortList(name, value);
-      parts.push(
-        shown ?? `${name}: ${String(value.length)} ${value.length === 1 ? "item" : "items"}`,
-      );
+      parts.push(shown ?? `${name}: ${plural(value.length, "item")}`);
     } else if (typeof value === "object" && depth < 2)
       for (const [key, inner] of Object.entries(value)) add(`${name}.${key}`, inner, depth + 1);
   };
@@ -319,10 +316,6 @@ export interface AssistantMcpRouteDeps extends McpDeps {
   readonly turns: AssistantTurnTokens | undefined;
 }
 
-function rpcError(c: Context, status: ContentfulStatusCode, message: string): Response {
-  return c.json({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }, status);
-}
-
 const bearer = /^Bearer ([A-Za-z0-9_-]{20,200})$/;
 const assistantBodyMax = 4 * 1024 * 1024;
 
@@ -361,16 +354,7 @@ export function assistantMcpRoutes(deps: AssistantMcpRouteDeps): Hono {
         } catch {
           return rpcError(c, 400, "Slopify couldn't read this MCP request: its body is not JSON.");
         }
-        const server = createAssistantMcpServer(deps, turn);
-        const transport = new WebStandardStreamableHTTPServerTransport({
-          enableJsonResponse: true,
-        });
-        await server.connect(transport);
-        try {
-          return await transport.handleRequest(c.req.raw, { parsedBody: body });
-        } finally {
-          await server.close();
-        }
+        return answerOnce(createAssistantMcpServer(deps, turn), c.req.raw, body);
       },
     )
     .on(["GET", "DELETE"], "/", (c) =>

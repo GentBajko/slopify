@@ -18,6 +18,18 @@ export interface TextProblem {
   readonly sentence: string;
 }
 
+// The letters of `text` the font has no shape for: libass would draw an empty box, or swap in
+// another font. None when the font's table can't be read.
+export function missingLetters(
+  font: Pick<CheckFont, "bytes" | "faceIndex">,
+  text: string,
+): readonly string[] {
+  const letters = [...new Set([...text].filter((ch) => ch.trim() !== ""))];
+  const codeOf = (ch: string): number => ch.codePointAt(0) ?? 0;
+  const found = mappedCodepoints(font.bytes, font.faceIndex, letters.map(codeOf));
+  return found === undefined ? [] : letters.filter((ch) => !found.has(codeOf(ch)));
+}
+
 const squash = (value: string): string => value.replace(/\s+/g, "");
 
 export function checkText(input: {
@@ -40,14 +52,7 @@ export function checkText(input: {
       });
       continue;
     }
-    const letters = [...new Set([...filled].filter((ch) => ch.trim() !== ""))];
-    const found = mappedCodepoints(
-      font.bytes,
-      font.faceIndex,
-      letters.map((ch) => ch.codePointAt(0) ?? 0),
-    );
-    const missing =
-      found === undefined ? [] : letters.filter((ch) => !found.has(ch.codePointAt(0) ?? 0));
+    const missing = missingLetters(font, filled);
     if (missing.length > 0)
       problems.push({
         blockId: block.id,

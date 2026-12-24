@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { transact } from "../../kernel/db/tx.js";
 import { errorText } from "../../kernel/errors.js";
+import { sha256 } from "../../kernel/hash.js";
 import { currentRevisionId } from "../revisions/repo.js";
 import { recoverProject } from "./recovery.js";
 import type { RecoveryResult } from "./recovery-model.js";
@@ -184,8 +184,6 @@ function refusal(result: Extract<RecoveryResult, { ok: false }>): string {
 // One request identity per try, so a restart that starts the same try again gets the first
 // start's answer instead of a second recording.
 export function retryKey(retry: NarrationRetry): string {
-  const hex = createHash("sha256")
-    .update(`narration-retry:${retry.projectId}:${retry.chunkKey}:${String(retry.tries)}`)
-    .digest("hex");
+  const hex = sha256(`narration-retry:${retry.projectId}:${retry.chunkKey}:${String(retry.tries)}`);
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }

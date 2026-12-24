@@ -23,6 +23,7 @@ import { outputPath } from "../../slices/storage/layout.js";
 import type { OutputRole } from "../../slices/storage/model.js";
 import { projectTitle } from "../../slices/storage/repo.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { projectIdParam } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
 
@@ -127,7 +128,7 @@ export function pronunciationCheckRoutes(
     const revisionId = currentRevisionId(deps.db, projectId);
     return revisionId === undefined ? undefined : getRevisionView(deps, projectId, revisionId);
   };
-  const missing = "This project no longer exists. Go back to Projects to pick another.";
+  const missing = projectGone;
   return (
     new Hono()
       // Before the narration is paid for: the names this article says that nothing pronounces,

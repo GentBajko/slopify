@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Log } from "../../kernel/log.js";
+import { serialQueue } from "../../kernel/serial.js";
 import { type TailscaleRun, tailscaleCommands } from "./cli.js";
 import type { RemoteAccessView } from "./model.js";
 import {
@@ -191,12 +192,7 @@ export function createRemoteAccessService(deps: RemoteAccessDeps): RemoteAccessS
   };
 
   // One change to Tailscale at a time.
-  let queue: Promise<unknown> = Promise.resolve();
-  const serial = <T>(work: () => Promise<T>): Promise<T> => {
-    const next = queue.then(work, work);
-    queue = next.catch(() => undefined);
-    return next;
-  };
+  const serial = serialQueue();
   let cached: { readonly at: number; readonly view: Promise<RemoteAccessView> } | undefined;
   const fresh = (view: Promise<RemoteAccessView>): Promise<RemoteAccessView> => {
     cached = { at: deps.now(), view };

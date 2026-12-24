@@ -1,4 +1,3 @@
-import { Link, useLocation } from "@tanstack/react-router";
 import { type KeyboardEvent, type ReactElement, type ReactNode, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { useScrollEdges } from "./scroll-edges.js";
@@ -90,41 +89,6 @@ export function Tabs<Id extends string>({
       </div>
       {trailing ? <div className="flex shrink-0 items-center gap-2 pb-1">{trailing}</div> : null}
     </div>
-  );
-}
-
-// The same bar for tabs that are routes: each one is a link, the current one marked.
-export function TabLinks({
-  items,
-  label,
-  className,
-}: {
-  readonly items: readonly {
-    readonly to: string;
-    readonly label: ReactNode;
-    readonly search?: Readonly<Record<string, string>>;
-  }[];
-  readonly label: string;
-  readonly className?: string;
-}): ReactElement {
-  const row = useRef<HTMLElement>(null);
-  const pathname = useLocation({ select: (location) => location.pathname });
-  useScrollEdges(row, pathname);
-  return (
-    <nav ref={row} aria-label={label} className={cn("sl-tabs min-w-0", className)}>
-      {items.map((item) => (
-        <Link
-          key={item.to}
-          to={item.to}
-          {...(item.search ? { search: item.search } : {})}
-          activeOptions={{ exact: false, includeSearch: false }}
-          className={tabClass}
-          activeProps={{ "aria-current": "page" }}
-        >
-          {item.label}
-        </Link>
-      ))}
-    </nav>
   );
 }
 

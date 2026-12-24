@@ -1,4 +1,5 @@
 import type { TrashItem, TrashKind } from "@app/slices/trash/model.js";
+import { dateAndTime, plural } from "@/lib/format";
 import { keys } from "@/queries";
 import { schedulesKey } from "@/schedules/api";
 import { templatesKey } from "@/templates/api";
@@ -44,7 +45,6 @@ export function daysLeftText(daysLeft: number): string {
   return daysLeft === 1 ? "1 day left" : `${String(daysLeft)} days left`;
 }
 
-const shortTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const fullTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: "full",
   timeStyle: "long",
@@ -54,7 +54,7 @@ const fullTime = new Intl.DateTimeFormat(undefined, {
 export function deletedAt(item: TrashItem): { readonly short: string; readonly full: string } {
   const at = new Date(item.deletedAt);
   return {
-    short: shortTime.format(at),
+    short: dateAndTime.format(at),
     full: `Deleted ${fullTime.format(at)}. Removed for good ${fullTime.format(new Date(item.purgeAt))}.`,
   };
 }
@@ -83,7 +83,7 @@ export function deleteConsequence(items: readonly TrashItem[]): string {
       ? undefined
       : projects === 1 && items.length === 1
         ? "The project and every file it produced are removed from disk."
-        : `${String(projects)} ${projects === 1 ? "project and every file it" : "projects and every file they"} produced are removed from disk.`,
+        : `${plural(projects, "project and every file it", "projects and every file they")} produced are removed from disk.`,
     schedules ? "Deleted schedules keep their run history on Schedules." : undefined,
     "Nothing removed here can be restored. This cannot be undone.",
   ];

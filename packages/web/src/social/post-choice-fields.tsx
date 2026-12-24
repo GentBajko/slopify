@@ -3,7 +3,6 @@ import { limitsFor } from "@app/slices/social/limits.js";
 import {
   type PostChoice,
   type PostMediaChoice,
-  type PostTextSource,
   platformLabels,
   postTextSources,
   type SocialPlatform,
@@ -15,6 +14,7 @@ import { Checkbox, Field, Select, Textarea } from "@/components/kit/field";
 import { helpScope, InfoTip } from "@/components/kit/info-tip";
 import { TextLink } from "@/components/kit/link";
 import { Switch } from "@/components/kit/switch";
+import { plural } from "@/lib/format";
 import { textSourceOptions } from "./words";
 
 // One site's post settings: where the words come from, what it carries, its hashtags and the
@@ -140,7 +140,7 @@ export function PostChoiceFields({
           }}
           options={pictureCounts(limits.pictures, choice.media.pictures ?? 0).map((count) => ({
             value: String(count),
-            label: count === 0 ? "None" : `${String(count)} ${count === 1 ? "image" : "images"}`,
+            label: count === 0 ? "None" : `${plural(count, "image")}`,
           }))}
         />
       </Field>
@@ -303,8 +303,4 @@ function CustomText({
       />
     </Field>
   );
-}
-
-export function isTextSource(value: string): value is PostTextSource {
-  return (postTextSources as readonly string[]).includes(value);
 }

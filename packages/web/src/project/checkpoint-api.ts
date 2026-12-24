@@ -8,7 +8,7 @@ import {
 } from "@app/slices/checkpoints/schema.js";
 import { z } from "zod";
 import type { Api } from "@/api";
-import { errorOf, refusable } from "@/http";
+import { errorOf, jsonRequest, refusable } from "@/http";
 
 const statusSchema = z.object({
   revisionId: z.string(),
@@ -80,11 +80,7 @@ export async function approveCheckpoint(
   return reply(
     await api.fetch(
       `${api.origin}/api/projects/${encodeURIComponent(projectId)}/checkpoints/${encodeURIComponent(checkpointId)}/approve`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(approvalSchema.parse(identity)),
-      },
+      jsonRequest("POST", approvalSchema.parse(identity)),
     ),
     z.object({ checkpoint: checkpointRowSchema, replayed: z.boolean() }),
   );
@@ -96,11 +92,10 @@ export async function changeCheckpointChoices(
   input: CheckpointChange,
 ): Promise<CheckpointReply<CheckpointStatus>> {
   return reply(
-    await api.fetch(`${api.origin}/api/projects/${encodeURIComponent(projectId)}/checkpoints`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(changeSchema.parse(input)),
-    }),
+    await api.fetch(
+      `${api.origin}/api/projects/${encodeURIComponent(projectId)}/checkpoints`,
+      jsonRequest("PATCH", changeSchema.parse(input)),
+    ),
     statusSchema,
   );
 }

@@ -1,4 +1,5 @@
-import { costLabel, listOf, placeLabels } from "@app/slices/keywords/model.js";
+import { listOf } from "@app/kernel/words.js";
+import { costLabel, placeLabels } from "@app/slices/keywords/model.js";
 import { keywordOf } from "@app/slices/keywords/specs.js";
 import { type ReactElement, useRef } from "react";
 import { Fact, Facts } from "@/components/kit/facts";

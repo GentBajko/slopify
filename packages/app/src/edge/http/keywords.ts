@@ -6,6 +6,7 @@ import { keywordFactsFor } from "../../slices/keywords/facts.js";
 import { costLabel, placeLabels } from "../../slices/keywords/model.js";
 import { keywordSpecs } from "../../slices/keywords/specs.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { projectIdParam } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
 
@@ -30,7 +31,7 @@ export function keywordRoutes(deps: AppDeps) {
           status: 404,
           detail: projectTrashed(deps.db, projectId)
             ? "This project is in the trash. Restore it in Settings → Trash, then refresh its keyword facts."
-            : "This project no longer exists. Go back to Projects to pick another.",
+            : projectGone,
         });
       return c.json({
         keywordFacts: keywordFactsFor(

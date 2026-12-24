@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { projectExists } from "../../slices/admission/repo.js";
 import { isSampleProject } from "../../slices/onboarding/sample.js";
 import {
@@ -21,6 +21,7 @@ import {
 import { createStorageScan } from "../../slices/storage/usage-worker.js";
 import { sampleOwner } from "../../slices/template-studio/repo.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { idParam } from "./ids.js";
 import { onInvalid, type ProblemInit, problem } from "./problem.js";
 
@@ -70,7 +71,7 @@ export function storageRoutes(deps: AppDeps) {
         if (!projectExists(deps.db, id))
           return problem(c, {
             status: 404,
-            detail: "This project no longer exists. Go back to Projects to pick another.",
+            detail: projectGone,
           });
         c.header("Cache-Control", "no-store");
         return c.json(
@@ -89,17 +90,11 @@ export function storageRoutes(deps: AppDeps) {
           c.req.valid("param").id,
         );
         if (result.ok) return c.json(result);
-        return result.reason === "no-project"
-          ? problem(c, {
-              status: 404,
-              detail:
-                "This project no longer exists. Reload Settings → Backup & storage to see the current list.",
-            })
-          : problem(c, {
-              status: 409,
-              detail:
-                "Only a finished project can drop its working files, and this one is running, waiting or has unfinished steps. Let it finish (or cancel it on its project page), then drop the working files again from the project page or Settings → Backup & storage.",
-            });
+        return trimRefused(
+          c,
+          result.reason,
+          "Only a finished project can drop its working files, and this one is running, waiting or has unfinished steps. Let it finish (or cancel it on its project page), then drop the working files again from the project page or Settings → Backup & storage.",
+        );
       })
       // Delete old versions: one project's History files (`slices/storage/trim.ts`).
       .post("/projects/:id/old-versions/delete", zValidator("param", idParam, onInvalid), (c) => {
@@ -110,17 +105,11 @@ export function storageRoutes(deps: AppDeps) {
           c.req.valid("param").id,
         );
         if (result.ok) return c.json(result);
-        return result.reason === "no-project"
-          ? problem(c, {
-              status: 404,
-              detail:
-                "This project no longer exists. Reload Settings → Backup & storage to see the current list.",
-            })
-          : problem(c, {
-              status: 409,
-              detail:
-                "This project is running or has steps waiting to run, and its files stay where they are until then. Let it finish, or cancel its run on its project page, then press Delete old versions again.",
-            });
+        return trimRefused(
+          c,
+          result.reason,
+          "This project is running or has steps waiting to run, and its files stay where they are until then. Let it finish, or cancel its run on its project page, then press Delete old versions again.",
+        );
       })
       // Every project's old versions; ones that are running are left for later.
       .post("/old-versions/delete", (c) =>
@@ -308,4 +297,14 @@ async function readPortableUpload(
     offset += chunk.byteLength;
   }
   return { ok: true, bytes };
+}
+
+function trimRefused(c: Context, reason: string, busy: string): Response {
+  return reason === "no-project"
+    ? problem(c, {
+        status: 404,
+        detail:
+          "This project no longer exists. Reload Settings → Backup & storage to see the current list.",
+      })
+    : problem(c, { status: 409, detail: busy });
 }

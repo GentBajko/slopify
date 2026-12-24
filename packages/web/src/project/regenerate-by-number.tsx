@@ -1,12 +1,11 @@
 import type { Output } from "@app/slices/storage/model.js";
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { useCommand } from "@/components/kit/command-palette";
-import { ConfirmDialog } from "@/components/kit/dialog";
 import { useToast } from "@/components/kit/toast";
 import { intents, useIntent } from "@/lib/intents";
 import type { BodyProps } from "./body.js";
-import { confirmationFor } from "./confirmations.js";
 import { useOutputChange } from "./output-change.js";
+import { OutputChangeDialog } from "./output-change-dialog.js";
 
 interface ChangeRequest {
   readonly image: Output;
@@ -101,26 +100,7 @@ function RequestedChange({
       );
     else change.act("regenerate-image");
   }, [change, notify, request.name]);
-  const copy =
-    change.asking === undefined
-      ? undefined
-      : confirmationFor({
-          kind: change.asking,
-          outputId: request.image.id,
-          now: change.now,
-          price: change.price,
-        });
   return (
-    <ConfirmDialog
-      open={change.asking !== undefined}
-      tone="primary"
-      title={copy?.title ?? ""}
-      consequence={copy?.consequence ?? ""}
-      confirmLabel={copy?.verb ?? ""}
-      cancelLabel="Keep it"
-      pending={actions.pending}
-      onConfirm={change.confirm}
-      onCancel={change.dismiss}
-    />
+    <OutputChangeDialog change={change} outputId={request.image.id} pending={actions.pending} />
   );
 }

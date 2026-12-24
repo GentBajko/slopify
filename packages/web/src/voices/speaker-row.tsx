@@ -6,21 +6,20 @@ import {
   type SpeakerRole,
   speakerRoles,
 } from "@app/slices/voices/model.js";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactElement, useEffect, useMemo, useState } from "react";
-import { quoteAuditions, speakAudition, type Voice } from "@/api";
-import { useApp } from "@/app-context";
+import { type ReactElement, useMemo } from "react";
+import type { Voice } from "@/api";
 import { Button } from "@/components/kit/button";
 import { Callout } from "@/components/kit/callout";
 import { Field, HelpLine, Input, Textarea } from "@/components/kit/field";
 import { Fold } from "@/components/kit/fold";
 import { helpScope } from "@/components/kit/info-tip";
 import { RowCheck, type Selection } from "@/components/selection";
-import { usd } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { OptionPicker } from "@/play/pickers";
 import { ServiceGroup } from "@/play/service-group";
 import { VoicePicker } from "@/play/voice-picker";
 import { RowMenu } from "./row-menu.js";
+import { useAudition } from "./use-audition.js";
 
 // One speaker of the Multiple voices editor: name, role, voice, pace, pronunciations, an
 // Audition button, and Remove with the rarer Move up, Move down and Duplicate in its menu. With
@@ -176,7 +175,7 @@ export function SpeakerRow({
         <Callout
           tone="waiting"
           className="col-span-full"
-          title={`${String(skipped.length)} ${skipped.length === 1 ? "pronunciation" : "pronunciations"} for ${name} ${skipped.length === 1 ? "is" : "are"} skipped`}
+          title={`${plural(skipped.length, "pronunciation")} for ${name} ${skipped.length === 1 ? "is" : "are"} skipped`}
         >
           <ul>
             {skipped.map((row) => (
@@ -219,40 +218,11 @@ function Audition({
   readonly speaker: Speaker;
   readonly line: string;
 }): ReactElement {
-  const { api } = useApp();
-  const { provider, model, voice } = speaker.voice;
-  const ready = provider !== "" && model !== "" && voice !== "";
-  const quote = useQuery({
-    queryKey: ["audition-quote", provider, model, line],
-    queryFn: () =>
-      quoteAuditions(api, [
-        { speaker: speaker.name.trim() || "Speaker", provider, model, text: line },
-      ]),
-    enabled: ready,
-    staleTime: 60_000,
-  });
-  const [url, setUrl] = useState<string | undefined>(undefined);
-  useEffect(
-    () => () => {
-      if (url !== undefined) URL.revokeObjectURL(url);
-    },
-    [url],
+  const { ready, speak, url, price } = useAudition(
+    speaker.voice,
+    line,
+    speaker.name.trim() || "Speaker",
   );
-  const speak = useMutation({
-    mutationFn: () => speakAudition(api, { provider, model, voice, text: line }),
-    onSuccess: (blob) => {
-      const next = URL.createObjectURL(blob);
-      setUrl(next);
-      void new Audio(next).play().catch(() => {});
-    },
-  });
-  const estimate = quote.data?.estimate;
-  const price =
-    estimate === undefined || estimate === null
-      ? undefined
-      : estimate.unknown > 0
-        ? "price unknown"
-        : `about ${usd(estimate.high)}`;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-3">
       <span className="inline-flex items-center gap-1">

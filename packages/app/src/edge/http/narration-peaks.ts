@@ -8,6 +8,7 @@ import { getRevisionView } from "../../slices/revisions/view.js";
 import { outputPath } from "../../slices/storage/layout.js";
 import { projectTitle } from "../../slices/storage/repo.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { projectIdParam } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
 
@@ -34,7 +35,7 @@ export function narrationPeakRoutes(
       if (projectTitle(deps.db, projectId) === undefined)
         return problem(c, {
           status: 404,
-          detail: "This project no longer exists. Go back to Projects to pick another.",
+          detail: projectGone,
         });
       c.header("Cache-Control", "no-store");
       const revisionId = currentRevisionId(deps.db, projectId);

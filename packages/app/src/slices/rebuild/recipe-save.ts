@@ -1,4 +1,5 @@
 import { stageKinds } from "../../kernel/pipeline.js";
+import { plural } from "../../kernel/words.js";
 import { type RunConfig, sourceOf } from "../admission/model.js";
 import {
   allowedSources,
@@ -142,7 +143,7 @@ export function planRevision(
         fields: [
           {
             field: "content.shortsKeep",
-            message: `Tick at most ${String(count)} ${count === 1 ? "short" : "shorts"} to keep, the number of shorts set above.`,
+            message: `Tick at most ${plural(count, "short")} to keep, the number of shorts set above.`,
           },
         ],
       };

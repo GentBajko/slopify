@@ -7,6 +7,7 @@ import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { Dialog } from "@/components/kit/dialog";
 import { FileLink } from "@/components/kit/link";
+import { plural } from "@/lib/format";
 import { setZipUrl, type ZipSet } from "./output-api.js";
 import { outputLabel } from "./output-label.js";
 import { outdatedWords } from "./output-status.js";
@@ -176,7 +177,7 @@ function SetDownloadDialog({
           ) : (
             <FileLink href={href} download variant="primary" onClick={onClose}>
               <DownloadIcon aria-hidden="true" strokeWidth={1.75} />
-              {`Download zip (${String(chosen.length)} ${chosen.length === 1 ? "file" : "files"})`}
+              {`Download zip (${plural(chosen.length, "file")})`}
             </FileLink>
           )}
         </>

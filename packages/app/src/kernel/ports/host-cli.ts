@@ -134,8 +134,6 @@ export const hostOpenFolderSchema = z
   })
   .strict();
 export const hostOpenedSchema = z.object({ opened: z.literal(true) }).strict();
-export type HostLlmBody = z.infer<typeof hostLlmSchema>;
-export type HostImageBody = z.infer<typeof hostImageSchema>;
 export const hostStatusSchema = z
   .object({
     id: z.enum(hostCliIds),

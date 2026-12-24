@@ -1,3 +1,5 @@
+import { lookUntil, sleep } from "../page-wait.js";
+import { typeInto } from "../type-into.js";
 import { isOn, type SiteSelectors } from "./find.js";
 import { type Forbidden, pressOn } from "./guard.js";
 import type { PostMedia, PostPack, SocialPlatform } from "./types.js";
@@ -70,7 +72,7 @@ export interface Waits {
 
 export function waitsOf(options: Partial<Waits> = {}): Waits {
   return {
-    sleep: options.sleep ?? ((ms: number) => new Promise((done) => setTimeout(done, ms))),
+    sleep: options.sleep ?? sleep,
     timeoutMs: options.timeoutMs ?? 10_000,
     uploadMs: options.uploadMs ?? 5 * 60 * 1000,
   };
@@ -82,12 +84,7 @@ export async function until<T>(
   look: () => T | null | undefined,
   ms = waits.timeoutMs,
 ): Promise<T | null> {
-  for (let waited = 0; ; waited += 100) {
-    const found = look();
-    if (found !== null && found !== undefined) return found;
-    if (waited >= ms) return null;
-    await waits.sleep(100);
-  }
+  return lookUntil(look, ms, 100, waits.sleep);
 }
 
 export function pressFor(site: Pick<Site, "platform" | "forbidden">): (element: Element) => void {
@@ -208,23 +205,8 @@ export function setTextValue(
   field: HTMLInputElement | HTMLTextAreaElement,
   value: string,
 ): boolean {
+  typeInto(field, value);
   const view = field.ownerDocument.defaultView;
-  const proto =
-    field.tagName === "TEXTAREA"
-      ? (view?.HTMLTextAreaElement.prototype ?? HTMLTextAreaElement.prototype)
-      : (view?.HTMLInputElement.prototype ?? HTMLInputElement.prototype);
-  const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
-  field.focus();
-  if (setter === undefined) field.value = value;
-  else setter.call(field, value);
-  field.dispatchEvent(
-    new (view?.InputEvent ?? InputEvent)("input", {
-      bubbles: true,
-      composed: true,
-      inputType: "insertText",
-      data: value,
-    }),
-  );
   field.dispatchEvent(new (view?.Event ?? Event)("change", { bubbles: true }));
   return field.value === value;
 }

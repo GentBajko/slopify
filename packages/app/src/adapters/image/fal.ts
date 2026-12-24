@@ -12,11 +12,12 @@ import type {
 import type { ModelInfo } from "../../kernel/ports/model.js";
 import { providerError } from "../../kernel/ports/model.js";
 import { createRows, editSettings } from "../../kernel/ports/settings-places.js";
-import { httpFailure, noImage, providerSaid, unreadable } from "../explain.js";
+import { httpFailure, noImage, providerSaid } from "../explain.js";
 import {
   failureText,
   httpProviderError,
   kindOfStatus,
+  readAnswer,
   requireKey,
   safeJson,
 } from "../http-failure.js";
@@ -179,7 +180,7 @@ export function falImage(deps: FalImageDeps): ImagePort {
       if (!response.ok) {
         throw await failure(response, "image request", true);
       }
-      const answer = parse(await response.text());
+      const answer = readAnswer(generated, await response.text(), "fal.ai");
       refused(answer, req.prompt);
       const first = answer.images[0];
       if (first === undefined) {
@@ -210,11 +211,11 @@ export function falImage(deps: FalImageDeps): ImagePort {
         }),
       });
       if (!submitted.ok) throw await failure(submitted, "video clip request", true);
-      const links = read(queued, await submitted.text());
+      const links = readAnswer(queued, await submitted.text(), "fal.ai");
       for (;;) {
         const status = await deps.fetch(links.status_url, { signal: req.signal, headers });
         if (!status.ok) throw await failure(status, "video clip request");
-        const current = read(queueStatus, await status.text());
+        const current = readAnswer(queueStatus, await status.text(), "fal.ai");
         if (current.error)
           throw providerError({
             kind: "other",
@@ -230,7 +231,7 @@ export function falImage(deps: FalImageDeps): ImagePort {
       }
       const answer = await deps.fetch(links.response_url, { signal: req.signal, headers });
       if (!answer.ok) throw await failure(answer, "video clip request");
-      const made = read(video, await answer.text());
+      const made = readAnswer(video, await answer.text(), "fal.ai");
       return await downloadVideo({
         fetch: deps.fetch,
         provider: "fal.ai",
@@ -239,12 +240,6 @@ export function falImage(deps: FalImageDeps): ImagePort {
       });
     },
   };
-}
-
-function read<T>(schema: z.ZodType<T>, text: string): T {
-  const parsed = schema.safeParse(safeJson(text));
-  if (!parsed.success) throw providerError({ kind: "other", message: unreadable("fal.ai") });
-  return parsed.data;
 }
 
 function keyOf(deps: FalImageDeps): string {
@@ -292,15 +287,4 @@ function detailOf(text: string): string {
     return detail;
   }
   return detail.map((one) => one.msg).join("; ");
-}
-
-function parse(text: string): z.infer<typeof generated> {
-  const parsed = generated.safeParse(safeJson(text));
-  if (!parsed.success) {
-    throw providerError({
-      kind: "other",
-      message: unreadable("fal.ai"),
-    });
-  }
-  return parsed.data;
 }

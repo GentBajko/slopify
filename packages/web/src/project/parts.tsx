@@ -147,27 +147,6 @@ export function splitTitle(markdown: string): Split {
   return { title: matched[1] ?? "", body: opening.slice(matched[0].length).trim() };
 }
 
-// A refused action, said where the press happened. `role="alert"` so it reaches a screen
-// reader without the focus having to move.
-export function RefusalLine({
-  message,
-  onDismiss,
-}: {
-  readonly message: string;
-  readonly onDismiss: () => void;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-control bg-danger-tint px-3 py-2 text-small text-danger">
-      <span role="alert" className="min-w-0 break-words">
-        {message}
-      </span>
-      <Button variant="quiet" size="small" className="ml-auto shrink-0" onClick={onDismiss}>
-        Dismiss
-      </Button>
-    </div>
-  );
-}
-
 // The server names the file it sends; the anchor only has to ask for it. A download of a
 // whole stage with its one Open folder beside it. Secondary: the page's one lime button is its
 // next action, and a download wears the lime only on a page without one.

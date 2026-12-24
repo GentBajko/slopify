@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   constants,
   copyFileSync,
@@ -13,6 +12,7 @@ import {
   utimesSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { sha256 } from "../../kernel/hash.js";
 
 // The clips of a project's last render, kept so the next render encodes only the clips that
 // changed. A clip is named by what went into its ffmpeg run: the binary, the arguments with
@@ -47,9 +47,7 @@ export function cacheKey(
     if (args[at - 1] === "-i") inputs.push(stand.get(value) ?? fileIdentity(value));
   });
   const named = args.map((value) => (value === output ? outputMark : (stand.get(value) ?? value)));
-  return createHash("sha256")
-    .update(JSON.stringify([version, bin, named, inputs, extra]))
-    .digest("hex");
+  return sha256(JSON.stringify([version, bin, named, inputs, extra]));
 }
 
 // A file as a key part: its path, size and last change. lavfi sources and other inputs that
@@ -62,7 +60,7 @@ export function fileIdentity(path: string): string {
 // A file as a key part by what it holds: for one that a render writes anew each time, whose
 // path and date would never be the same twice.
 export function contentIdentity(path: string): string {
-  return createHash("sha256").update(readFileSync(path)).digest("hex");
+  return sha256(readFileSync(path));
 }
 
 // Puts the cached clip at `target`; false when there is none.

@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { RunConfig } from "@app/slices/admission/model.js";
 import type { CostEstimate } from "@app/slices/estimate/index.js";
 import {
@@ -13,7 +14,7 @@ import { StatusSlot } from "@/components/kit/action-bar";
 import { Button } from "@/components/kit/button";
 import { Dialog } from "@/components/kit/dialog";
 import { Fact, Facts } from "@/components/kit/facts";
-import { usd } from "@/lib/format";
+import { plural, usd } from "@/lib/format";
 import { keys } from "@/queries";
 import { type AddedOutputPreview, addProjectOutput, previewAddedOutput } from "./output-api.js";
 import type { EditSection, RevisionController } from "./revision-controller.js";
@@ -100,7 +101,7 @@ export function AddOutputDialog({
           },
         );
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure));
+      setProblem(errorText(failure));
     } finally {
       setAdding(false);
     }
@@ -229,8 +230,8 @@ export function costWords(estimate: CostEstimate): string {
       : `${usd(estimate.low)}–${usd(estimate.high)}`;
   if (estimate.unknown > 0)
     return estimate.high === 0
-      ? `Unknown: ${String(estimate.unknown)} ${estimate.unknown === 1 ? "step has" : "steps have"} no price yet. You see the rest before anything is charged.`
-      : `About ${range}, plus ${String(estimate.unknown)} ${estimate.unknown === 1 ? "step" : "steps"} with no price yet.`;
+      ? `Unknown: ${plural(estimate.unknown, "step has", "steps have")} no price yet. You see the rest before anything is charged.`
+      : `About ${range}, plus ${plural(estimate.unknown, "step")} with no price yet.`;
   if (estimate.high === 0)
     return estimate.rows.some((row) => row.onPlan === true)
       ? "$0 on your CLI plan; it uses some of the plan's limits."

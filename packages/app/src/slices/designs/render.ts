@@ -17,6 +17,7 @@ import type { Clock } from "../../kernel/clock.js";
 import { errorText } from "../../kernel/errors.js";
 import type { Log } from "../../kernel/log.js";
 import type { Paths } from "../../kernel/paths.js";
+import { serialQueue } from "../../kernel/serial.js";
 import type { ResolvedFont } from "../fonts/model.js";
 import { fontAdvances } from "../fonts/sfnt.js";
 import type { RenderRun } from "../video/ffmpeg.js";
@@ -69,12 +70,7 @@ export interface DesignRenderer {
 }
 
 export function createDesignRenderer(deps: DesignRenderDeps): DesignRenderer {
-  let queue: Promise<unknown> = Promise.resolve();
-  const oneAtATime = <T>(work: () => Promise<T>): Promise<T> => {
-    const next = queue.then(work, work);
-    queue = next.catch(() => undefined);
-    return next;
-  };
+  const oneAtATime = serialQueue();
 
   const png = async (
     prepared: Prepared,

@@ -8,7 +8,8 @@ import { Callout, type CalloutTone } from "@/components/kit/callout";
 import { FileLink } from "@/components/kit/link";
 import { Switch } from "@/components/kit/switch";
 import { useToast } from "@/components/kit/toast";
-import { copyText } from "@/fixes/fix-actions";
+import { copyText } from "@/lib/clipboard";
+
 import { type RemoteAccessView, readRemoteAccess, remoteAccessKey, setRemoteAccess } from "./api";
 import { QrCode } from "./qr-code";
 

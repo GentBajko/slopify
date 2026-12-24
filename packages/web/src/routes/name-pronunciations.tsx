@@ -13,6 +13,7 @@ import { helpScope, InfoTip } from "@/components/kit/info-tip";
 import { PageHeader } from "@/components/kit/layout";
 import { TextLink } from "@/components/kit/link";
 import { useToast } from "@/components/kit/toast";
+import { plural } from "@/lib/format";
 import { startedAt } from "@/lib/utils";
 import { EditorCrumb } from "@/library/editor-frame";
 import { keys, libraryPronunciationsQuery } from "@/queries";
@@ -76,7 +77,7 @@ export function NamePronunciationsRoute(): ReactElement {
       setTheirs(undefined);
       setStatus(undefined);
       notify(
-        `Saved ${String(result.list.terms)} ${result.list.terms === 1 ? "name" : "names"}. New projects say them this way; a project already started keeps its copy until you copy the list again in its settings.`,
+        `Saved ${plural(result.list.terms, "name")}. New projects say them this way; a project already started keeps its copy until you copy the list again in its settings.`,
         "success",
       );
       await queryClient.invalidateQueries({
@@ -172,10 +173,10 @@ export function NamePronunciationsRoute(): ReactElement {
         </HelpLine>
         {report === undefined || dirty ? null : (
           <p className="m-0 text-small text-ink-2">
-            {`${String(report.terms)} ${report.terms === 1 ? "name is" : "names are"} pronounced from this list${
+            {`${plural(report.terms, "name is", "names are")} pronounced from this list${
               report.unpronounced === undefined
                 ? ""
-                : `, and ${String(report.unpronounced)} ${report.unpronounced === 1 ? "name is" : "names are"} read as written`
+                : `, and ${plural(report.unpronounced, "name is", "names are")} read as written`
             }.`}
           </p>
         )}
@@ -185,7 +186,7 @@ export function NamePronunciationsRoute(): ReactElement {
         <Callout
           tone="waiting"
           className="mt-4 max-w-[960px]"
-          title={`${String(skipped.length)} ${skipped.length === 1 ? "line is" : "lines are"} skipped`}
+          title={`${plural(skipped.length, "line is", "lines are")} skipped`}
         >
           <ul>
             {skipped.map((row) => (
@@ -252,8 +253,8 @@ function differenceLine(theirs: LibraryPronunciations, mine: string): string {
   }
   const missing = [...ours.keys()].filter((term) => !them.has(term)).length;
   const parts = [
-    added === 0 ? "" : `${String(added)} ${added === 1 ? "name" : "names"} you don't have`,
-    changed === 0 ? "" : `${String(changed)} ${changed === 1 ? "name" : "names"} said differently`,
+    added === 0 ? "" : `${plural(added, "name")} you don't have`,
+    changed === 0 ? "" : `${plural(changed, "name")} said differently`,
     missing === 0 ? "" : `${String(missing)} of yours it doesn't have`,
   ].filter((part) => part !== "");
   const at = theirs.savedAt === undefined ? "" : ` at ${startedAt(theirs.savedAt)}`;

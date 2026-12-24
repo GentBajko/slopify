@@ -5,7 +5,7 @@ import type { HealthReport } from "@app/slices/settings/health.js";
 import type { KeyTestOutcome } from "@app/slices/settings/key-test.js";
 import type { ProviderId } from "@app/slices/settings/model.js";
 import type { Api } from "@/api";
-import { read } from "@/http";
+import { jsonRequest, read } from "@/http";
 
 // Settings → Providers' Test and Check all, Settings → Models' automatic check and retired
 // models, and the first-run welcome. Plain requests: none of these routes carries a key.
@@ -71,17 +71,16 @@ export async function readRetired(api: Api): Promise<readonly RetiredUsage[]> {
 }
 export async function switchRetired(api: Api, usage: RetiredUsage): Promise<void> {
   await read<unknown>(
-    await api.fetch(`${api.origin}/api/providers/catalogue/retired/switch`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+    await api.fetch(
+      `${api.origin}/api/providers/catalogue/retired/switch`,
+      jsonRequest("POST", {
         kind: usage.kind,
         id: usage.id,
         slot: usage.slot,
         from: { provider: usage.provider, model: usage.model },
         to: usage.replacement?.id ?? "",
       }),
-    }),
+    ),
   );
 }
 export async function switchAllRetired(api: Api): Promise<{

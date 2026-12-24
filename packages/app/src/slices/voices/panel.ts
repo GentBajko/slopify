@@ -1,4 +1,5 @@
 import type { CaptionCue } from "../subtitles/captions.js";
+import { assTime } from "../video/ass-text.js";
 import type { VoiceFormat } from "./model.js";
 import { assInlineColour, type SpeakerStyle } from "./palette.js";
 
@@ -76,7 +77,7 @@ export function speakerPanelEvents(
   const tiles = panelTiles(speakers.length, frame);
   const size = tiles[0]?.size ?? 0;
   const top = tiles[0]?.y ?? 0;
-  const end = stamp(totalSeconds);
+  const end = assTime(totalSeconds);
   const box = (w: number, h: number): string => `m 0 0 l ${w} 0 ${w} ${h} 0 ${h}`;
   const events: string[] = [];
   for (const [index, speaker] of speakers.entries()) {
@@ -96,8 +97,8 @@ export function speakerPanelEvents(
     if (at === undefined || speaker === undefined) continue;
     const x = tiles[at]?.x ?? 0;
     const colour = assInlineColour(speaker.colour);
-    const from = stamp(run.start);
-    const to = stamp(run.end);
+    const from = assTime(run.start);
+    const to = assTime(run.end);
     events.push(
       // The lit tile: an outline in the speaker's colour round their tile.
       `Dialogue: 2,${from},${to},Default,,0,0,0,,{\\an7\\pos(${x},${top})\\p1\\bord${Math.max(3, Math.round(size / 20))}\\shad0\\1a&HFF&\\3c${colour}}${box(size, size)}{\\p0}`,
@@ -113,9 +114,4 @@ function plain(text: string): string {
     .replace(/[{}\\]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function stamp(seconds: number): string {
-  const cs = Math.max(0, Math.round(seconds * 100));
-  return `${Math.floor(cs / 360_000)}:${String(Math.floor(cs / 6000) % 60).padStart(2, "0")}:${String(Math.floor(cs / 100) % 60).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
 }

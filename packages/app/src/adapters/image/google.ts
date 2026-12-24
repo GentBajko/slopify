@@ -4,11 +4,12 @@ import type { GeneratedImage, ImagePort, ImageRequest } from "../../kernel/ports
 import type { ModelInfo, ProviderErrorKind } from "../../kernel/ports/model.js";
 import { providerError } from "../../kernel/ports/model.js";
 import { editSettings } from "../../kernel/ports/settings-places.js";
-import { httpFailure, noImage, quoted, refusedImage, unreadable } from "../explain.js";
+import { httpFailure, noImage, quoted, refusedImage } from "../explain.js";
 import {
   failureText,
   httpProviderError,
   kindOfStatus,
+  readAnswer,
   requireKey,
   safeJson,
 } from "../http-failure.js";
@@ -117,7 +118,7 @@ export function googleImage(deps: GoogleImageDeps): ImagePort {
       if (!response.ok) {
         throw await failure(response);
       }
-      return decode(imageOf(parse(await response.text())));
+      return decode(imageOf(readAnswer(interaction, await response.text(), "Google")));
     },
   };
 }
@@ -229,15 +230,4 @@ function googleRetryDelay(delay: string | undefined, message: string): number | 
   if (seconds === undefined) return undefined;
   const ms = Math.ceil(Number(seconds) * 1000);
   return Number.isFinite(ms) ? ms : undefined;
-}
-
-function parse(text: string): z.infer<typeof interaction> {
-  const parsed = interaction.safeParse(safeJson(text));
-  if (!parsed.success) {
-    throw providerError({
-      kind: "other",
-      message: unreadable("Google"),
-    });
-  }
-  return parsed.data;
 }

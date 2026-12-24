@@ -1,7 +1,5 @@
-import { runFfmpeg } from "../video/ffmpeg.js";
-import { type Frame, parseFrames } from "./line-level.js";
 import type { FfmpegRun } from "./loudnorm.js";
-import { volumeCommands } from "./volume-commands.js";
+import { type Frame, loudnessFrames, writeWithGains } from "./timed-gain.js";
 
 // The voice provider speaks a narration piece in one request, and now and then a phrase bursts
 // out above the narration around it - above all the first words of a request, which start with
@@ -113,67 +111,8 @@ export async function lowerLoudPhrases(
   input: string,
   output: string,
 ): Promise<boolean> {
-  let stderr = "";
-  await runFfmpeg({
-    bin: run.bin,
-    args: [
-      "-hide_banner",
-      "-nostdin",
-      "-v",
-      "verbose",
-      "-nostats",
-      "-i",
-      input,
-      "-af",
-      "ebur128",
-      "-f",
-      "null",
-      "-",
-    ],
-    signal: run.signal,
-    log: run.log,
-    onProgress: (): void => {},
-    onStderr: (text) => {
-      stderr += text;
-    },
-  });
-  const gains = phraseGains(parseFrames(stderr));
+  const gains = phraseGains(await loudnessFrames(run, input));
   if (gains === undefined) return false;
-  // Each change, at its time, as a command to the volume filter.
-  const commands = volumeCommands(
-    gains
-      .map(
-        (one) =>
-          `${one.at.toFixed(3)} volume@phrases volume ${(10 ** (one.gainDb / 20)).toFixed(5)};`,
-      )
-      .join("\n"),
-  );
-  try {
-    await runFfmpeg({
-      bin: run.bin,
-      args: [
-        "-hide_banner",
-        "-nostdin",
-        "-loglevel",
-        "error",
-        "-nostats",
-        "-y",
-        "-i",
-        input,
-        "-af",
-        `asendcmd=f=${commands.filterPath},volume@phrases=volume=1:precision=float:eval=frame`,
-        "-c:a",
-        "pcm_s16le",
-        "-f",
-        "wav",
-        output,
-      ],
-      signal: run.signal,
-      log: run.log,
-      onProgress: (): void => {},
-    });
-  } finally {
-    commands.dispose();
-  }
+  await writeWithGains(run, input, output, "phrases", gains);
   return true;
 }

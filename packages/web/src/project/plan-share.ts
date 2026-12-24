@@ -35,14 +35,6 @@ export function shareLabel(window: PlanWindowUse, limit: string): string {
   return window.basis === "approximate" ? `of ${limit}, shared with other use` : `of ${limit}`;
 }
 
-// The run rail's line: "Codex: 5% of your weekly limit".
-export function shareShort(plan: Pick<PlanUse, "name">, window: PlanWindowUse): string {
-  const limit = `${windowName(window.kind)} limit`;
-  if (window.usedPercent === null)
-    return `${plan.name}: this run's share of your ${limit} is shared with other use`;
-  return `${plan.name}: ${shareValue(window)} of your ${limit}${window.basis === "approximate" ? ", shared with other use" : ""}`;
-}
-
 // "This run used 5% of your weekly Codex limit, ..." and how that share was told.
 export function shareLine(plan: Pick<PlanUse, "name">, window: PlanWindowUse): string {
   const limit = `your ${windowName(window.kind)} ${plan.name} limit`;

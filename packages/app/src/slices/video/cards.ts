@@ -1,4 +1,5 @@
 import { assColour } from "../subtitles/captions.js";
+import { assTime } from "./ass-text.js";
 import type { Card, EditList } from "./edit-list.js";
 
 // Chapter cards as an ASS script the clips draw with libass, the renderer the captions use,
@@ -69,16 +70,6 @@ function settle(before: number): string {
   if (before >= fadeMs) return "";
   const from = Math.round(96 + (4 * before) / fadeMs);
   return `\\fscx${String(from)}\\fscy${String(from)}\\t(0,${String(Math.round(fadeMs - before))},\\fscx100\\fscy100)`;
-}
-
-// h:mm:ss.cc, the centiseconds ASS counts in.
-function assTime(seconds: number): string {
-  const centis = Math.max(0, Math.round(seconds * 100));
-  const h = Math.floor(centis / 360000);
-  const m = Math.floor((centis % 360000) / 6000);
-  const s = Math.floor((centis % 6000) / 100);
-  const c = centis % 100;
-  return `${String(h)}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(c).padStart(2, "0")}`;
 }
 
 // A title is plain text: braces would start an override block and a backslash an escape, so

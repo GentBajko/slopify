@@ -1,3 +1,5 @@
+import { errorText } from "@app/kernel/errors.js";
+import { escapeRegExp } from "@app/kernel/words.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useState } from "react";
 import { quoteAuditions, speakAudition } from "@/api";
@@ -5,7 +7,7 @@ import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { Field, HelpLine, Input } from "@/components/kit/field";
 import { helpScope } from "@/components/kit/info-tip";
-import { usd } from "@/lib/format";
+import { plural, usd } from "@/lib/format";
 import {
   type PronunciationsView,
   pronunciationsQuery,
@@ -21,8 +23,6 @@ type Voice = NonNullable<PronunciationsView["voice"]>;
 export function priceWords(high: number): string {
   return high > 0 && high < 0.005 ? "under $0.01" : `about ${usd(high)}`;
 }
-
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 // The line as the voice gets it: the word said the new way.
 function spokenLine(line: string, term: string, spoken: string | null): string {
@@ -176,7 +176,7 @@ function NameRow({
     } catch (error) {
       setNote({
         error: true,
-        text: `The line wasn't spoken: ${error instanceof Error ? error.message : String(error)} Press Play again.`,
+        text: `The line wasn't spoken: ${errorText(error)} Press Play again.`,
       });
     } finally {
       setPlaying(false);
@@ -206,7 +206,7 @@ function NameRow({
     } catch (error) {
       setNote({
         error: true,
-        text: `“Say it as” wasn't saved: ${error instanceof Error ? error.message : String(error)} Press Save again.`,
+        text: `“Say it as” wasn't saved: ${errorText(error)} Press Save again.`,
       });
     } finally {
       setSaving(false);
@@ -223,7 +223,7 @@ function NameRow({
       ? "Save"
       : lines === 0
         ? "Save · nothing to re-voice"
-        : `Save · re-voice ${String(lines)} ${lines === 1 ? "line" : "lines"} · ${priceWords(quote.data.high)}`;
+        : `Save · re-voice ${plural(lines, "line")} · ${priceWords(quote.data.high)}`;
   const saveReason = !enabled
     ? "Use your pronunciations first"
     : settled === ""

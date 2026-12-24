@@ -2,7 +2,7 @@ import type { ChannelVideo } from "@app/slices/channels/videos.js";
 import type { EpisodeMemory } from "@app/slices/episodes/repo.js";
 import { queryOptions } from "@tanstack/react-query";
 import type { Api } from "@/api";
-import { read } from "@/http";
+import { jsonRequest, read } from "@/http";
 
 export type { ChannelVideo, EpisodeMemory };
 
@@ -15,11 +15,6 @@ export interface ChannelEpisodes {
 export const episodesKey = (channelId: string) => ["channels", channelId, "episodes"] as const;
 export const videosKey = (channelId: string) => ["channels", channelId, "videos"] as const;
 const root = (api: Api, channelId: string): string => `${api.origin}/api/channels/${channelId}`;
-const json = (method: string, body: unknown): RequestInit => ({
-  method,
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify(body),
-});
 
 export function episodesQuery(api: Api, channelId: string) {
   return queryOptions({
@@ -34,7 +29,7 @@ export async function setEpisodeMemory(
   enabled: boolean,
 ): Promise<ChannelEpisodes> {
   return read(
-    await api.fetch(`${root(api, channelId)}/episodes/setting`, json("PUT", { enabled })),
+    await api.fetch(`${root(api, channelId)}/episodes/setting`, jsonRequest("PUT", { enabled })),
   );
 }
 
@@ -47,7 +42,7 @@ export async function saveEpisodeSummary(
   return read(
     await api.fetch(
       `${root(api, channelId)}/episodes/${encodeURIComponent(memoryId)}`,
-      json("PUT", { summary }),
+      jsonRequest("PUT", { summary }),
     ),
   );
 }
@@ -86,7 +81,7 @@ export async function importVideos(
     readonly filter?: string;
   },
 ): Promise<{ readonly added: number; readonly skipped: number }> {
-  return read(await api.fetch(`${root(api, channelId)}/videos`, json("POST", body)));
+  return read(await api.fetch(`${root(api, channelId)}/videos`, jsonRequest("POST", body)));
 }
 
 // The titles in a Studio CSV, to tick before saving; nothing is saved yet.
@@ -98,7 +93,7 @@ export async function previewVideos(
   return read(
     await api.fetch(
       `${root(api, channelId)}/videos/preview`,
-      json("POST", { format: "csv", text }),
+      jsonRequest("POST", { format: "csv", text }),
     ),
   );
 }

@@ -47,7 +47,6 @@ export const updateDesignSchema = z
     values: designValuesSchema.optional(),
   })
   .strict();
-export type UpdateDesignInput = z.infer<typeof updateDesignSchema>;
 
 export const quoteEditSchema = z
   .object({
@@ -71,7 +70,6 @@ export const editPictureSchema = z
     acknowledgedUnknown: z.boolean().optional(),
   })
   .strict();
-export type EditPictureInput = z.infer<typeof editPictureSchema>;
 
 export const makeArtworkSchema = z
   .object({
@@ -88,6 +86,5 @@ export const retryStepSchema = z
     acknowledgedUnknown: z.boolean().optional(),
   })
   .strict();
-export type MakeArtworkInput = z.infer<typeof makeArtworkSchema>;
 
 export const setHeadSchema = z.object({ stepId: id }).strict();

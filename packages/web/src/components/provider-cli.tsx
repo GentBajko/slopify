@@ -1,13 +1,13 @@
 import { readinessIsUsable } from "@app/kernel/ports/model.js";
 import type { ProviderId, ProviderStatus } from "@app/slices/settings/model.js";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, useEffect, useId, useState } from "react";
+import { type ReactElement, useId, useState } from "react";
 import { type ProviderListBody, saveProviderPath } from "@/api";
 import { useApp } from "@/app-context";
 import { Button, ButtonRow } from "@/components/kit/button";
 import { Code, Field, Input } from "@/components/kit/field";
 import { Status } from "@/components/kit/status";
-import { SavedTick, savedTickMs } from "@/components/saved-tick";
+import { SavedTick, useSavedTick } from "@/components/saved-tick";
 import { type HelpId, helpEntry } from "@/help/catalog";
 import { keys } from "@/queries";
 
@@ -69,7 +69,7 @@ export function CliProviderDetail({
   const queryClient = useQueryClient();
   const headingId = useId();
   const [draft, setDraft] = useState<string | undefined>(undefined);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useSavedTick();
   const configured = provider.cliPath?.configured ?? null;
   const onHost = provider.cliPath?.managedOnHost === true;
   const defaultCommand =
@@ -102,12 +102,6 @@ export function CliProviderDetail({
       await queryClient.invalidateQueries({ queryKey: keys.providers });
     },
   });
-
-  useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), savedTickMs);
-    return () => clearTimeout(timer);
-  }, [saved]);
 
   const [editing, setEditing] = useState(false);
   const formId = useId();

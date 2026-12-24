@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { TemplateSection } from "@app/slices/template-studio/model.js";
 import type { StudioView } from "@app/slices/template-studio/schema.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +13,7 @@ import { Player } from "@/components/kit/player";
 import { ReadingView } from "@/components/kit/reading-view";
 import { Switch } from "@/components/kit/switch";
 import { readText } from "@/http";
-import { usd } from "@/lib/format";
+import { dateAndTime, usd } from "@/lib/format";
 import { readPostPacks, socialPacksKey } from "@/social/api";
 import { PostPreview } from "@/social/post-preview";
 import { about, changeFullScript, makeSample, quoteSample, templateStudioKey } from "./api";
@@ -268,9 +269,7 @@ export function MakeSampleButton({
       onDone(reply.ok ? null : reply.message);
       await client.invalidateQueries({ queryKey: templateStudioKey(view.template.id) });
     } catch (error) {
-      onDone(
-        `The sample wasn't asked for: ${error instanceof Error ? error.message : String(error)} Press Make sample again.`,
-      );
+      onDone(`The sample wasn't asked for: ${errorText(error)} Press Make sample again.`);
     } finally {
       setAsking(false);
     }
@@ -367,14 +366,13 @@ const versionWord: Readonly<Record<StudioView["paid"]["versions"][number]["state
 export function EarlierSamples({ view }: { readonly view: StudioView }): ReactElement | null {
   const earlier = view.paid.versions.filter((one) => one.version !== view.template.version);
   if (earlier.length === 0) return null;
-  const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
   return (
     <Fold summary="Earlier samples" state={String(earlier.length)}>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 pb-3 text-small">
         {earlier.map((one) => (
           <li key={one.version} className="flex justify-between gap-3">
             <span>{`Version ${String(one.version)} · ${versionWord[one.state]}`}</span>
-            <span className="text-ink-2">{when.format(new Date(one.updatedAt))}</span>
+            <span className="text-ink-2">{dateAndTime.format(new Date(one.updatedAt))}</span>
           </li>
         ))}
       </ul>

@@ -10,6 +10,7 @@ import { StatusSlot, type StatusTone } from "@/components/kit/action-bar";
 import { Button, ButtonRow } from "@/components/kit/button";
 import { Fold } from "@/components/kit/fold";
 import type { PlayerChapter } from "@/components/kit/player";
+import { copyWithStatus } from "@/lib/clipboard";
 import { voicesQuery } from "@/queries";
 import type { BodyProps } from "./body.js";
 import { outputsOf, roleOf } from "./body.js";
@@ -61,18 +62,7 @@ export function AudioBody({ stage, project, outputs, busy }: BodyProps) {
   const markdown = useNarrationMarkdown(mine);
   const [status, setStatus] = useState<{ text: string; tone: StatusTone } | undefined>();
   const copy = useCallback((text: string, what: string) => {
-    const failed = {
-      text: `Couldn't copy the ${what}. Select the text and copy it.`,
-      tone: "error" as const,
-    };
-    if (!navigator.clipboard) {
-      setStatus(failed);
-      return;
-    }
-    void navigator.clipboard.writeText(text).then(
-      () => setStatus({ text: `Copied the ${what}.`, tone: "success" }),
-      () => setStatus(failed),
-    );
+    void copyWithStatus(text, what).then(setStatus);
   }, []);
   const historical = landed.find((player) => player.output.meta.voice !== undefined)?.output.meta;
   const picked = landed.length > 0 ? historical?.voice : project.config.audio?.voice;

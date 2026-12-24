@@ -17,6 +17,7 @@ import {
   videoEditOf,
 } from "@app/slices/video/edit-settings.js";
 import { voiceFormatLabels } from "@app/slices/voices/model.js";
+import { articleFor, capitalised, plural } from "@/lib/format";
 import { pauseLabel } from "./checkpoints";
 import { imageServiceUsers, listed } from "./image-needs";
 import type { OutputKind } from "./output-kind";
@@ -182,8 +183,6 @@ const shapes: Readonly<Record<string, string>> = {
   "1:1": "Square 1:1",
 };
 
-const article = (word: string): string => (/^[aeiou]/i.test(word) ? "an" : "a");
-
 // Each row's one sentence: what the run will do, in the person's words and the services'
 // own names. Defaults read as defaults; nothing is a raw setting or id.
 export function rowSummary(row: SetupRowId, form: PlayFormState, context: SummaryContext): string {
@@ -282,7 +281,7 @@ export function rowSummary(row: SetupRowId, form: PlayFormState, context: Summar
       );
       if (form.audio.model === "") return `${voiceService}: no voice model picked yet.`;
       if (form.audio.voice === "") return `${voiceService}: no voice picked yet.`;
-      return `Read by ${voice?.name ?? form.audio.voice}, ${article(voiceService)} ${voiceService} voice${after}.`;
+      return `Read by ${voice?.name ?? form.audio.voice}, ${articleFor(voiceService)} ${voiceService} voice${after}.`;
     }
     case "images": {
       // With no images drawn here, the thumbnail and the shorts may still be: the row says who
@@ -366,9 +365,7 @@ export function rowSummary(row: SetupRowId, form: PlayFormState, context: Summar
       const after = listed(pauses.map((stage) => pauseLabel(stage, form).replace(/^Pause /, "")));
       const parts = [
         pauses.length > 0 ? `Pauses for your approval ${after}` : undefined,
-        context.reviews > 0
-          ? `an AI checks ${String(context.reviews)} ${context.reviews === 1 ? "step" : "steps"}`
-          : undefined,
+        context.reviews > 0 ? `an AI checks ${plural(context.reviews, "step")}` : undefined,
       ].filter((part) => part !== undefined);
       return parts.length === 0
         ? "Runs straight through: no pauses for your approval, no AI checks."
@@ -407,10 +404,6 @@ export function lookWords(edit: VideoEditSettings): string {
   const look = parts.length === 0 ? "no effects" : listed(parts);
   // Automatic goes unsaid, as every other default does.
   return edit.codec === undefined ? look : `${look}, encoded as ${videoCodecLabels[edit.codec]}`;
-}
-
-function capitalised(text: string): string {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
 function nonEmpty(values: Readonly<Record<string, string>>): Readonly<Record<string, string>> {

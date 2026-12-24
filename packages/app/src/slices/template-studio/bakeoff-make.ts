@@ -1,5 +1,6 @@
-import { internalError } from "../../kernel/errors.js";
+import { errorText, internalError } from "../../kernel/errors.js";
 import { derive } from "../../kernel/runner/graph.js";
+import { dollars, plural } from "../../kernel/words.js";
 import { projectExists, projectPaused, stagesOf } from "../admission/repo.js";
 import { copyProject } from "../onboarding/copy.js";
 import { templateById } from "../project-templates/repo.js";
@@ -7,6 +8,7 @@ import { previewRebuild, startRebuild } from "../rebuild/service.js";
 import { saveRevision } from "../revisions/mutations.js";
 import { currentRevisionId } from "../revisions/repo.js";
 import { getRevisionView } from "../revisions/view.js";
+import { exceedsAcknowledged } from "./accept-price.js";
 import { withModel } from "./bakeoff.js";
 import {
   type BakeoffRow,
@@ -24,7 +26,6 @@ import { sectionLabel } from "./model.js";
 import { type PaidSampleDeps, refused, settled, studioWords } from "./paid.js";
 import { resolveSampleRun } from "./quote.js";
 import { sampleOf } from "./repo.js";
-import { exceedsAcknowledged } from "./save.js";
 import { sampleDocument } from "./scope.js";
 import { sectionOfWork } from "./sections.js";
 
@@ -35,8 +36,6 @@ import { sectionOfWork } from "./sections.js";
 // its copies are removed. Work already going is never stopped.
 
 type Deps = Pick<PaidSampleDeps, "start" | "rebuild" | "timeZone" | "pollMs">;
-
-const money = (value: number) => `$${value.toFixed(2)}`;
 
 interface Prepared {
   readonly clone: CloneRow;
@@ -100,9 +99,9 @@ export async function makeBakeoff(deps: Deps, job: SampleJob, signal: AbortSigna
     const usesPlan = prepared.some((one) => one.usesPlan);
     const room = budgetRoom(db, deps.start.clock.now(), deps.timeZone);
     const waiting = exceedsAcknowledged(high, row.ackHigh)
-      ? `Waiting: comparing now costs about ${money(high)}, more than the ${money(row.ackHigh)} you saw. Press Compare again to accept the new price.`
+      ? `Waiting: comparing now costs about ${dollars(high)}, more than the ${dollars(row.ackHigh)} you saw. Press Compare again to accept the new price.`
       : unknown > 0 && !row.ackUnknown
-        ? `Waiting: ${String(unknown)} ${unknown === 1 ? "step has" : "steps have"} no known price. Press Compare again to accept that.`
+        ? `Waiting: ${plural(unknown, "step has", "steps have")} no known price. Press Compare again to accept that.`
         : !fitsBudget(room, high, usesPlan)
           ? `Waiting: ${budgetWords(room, { high, usesPlan }, "comparing")}, or compare tomorrow.`
           : undefined;
@@ -215,7 +214,7 @@ async function prepare(
         );
     } catch (error) {
       setClone(db, row.id, clone.slot, { projectId: null });
-      return `The sample couldn't be copied for ${clone.model}: ${error instanceof Error ? error.message : String(error)}`;
+      return `The sample couldn't be copied for ${clone.model}: ${errorText(error)}`;
     }
     projectId = reserved;
     // The copy's own spending only: the sample's calls it was copied with are the sample's.

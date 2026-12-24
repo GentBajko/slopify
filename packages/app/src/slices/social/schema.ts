@@ -1,11 +1,5 @@
 import { z } from "zod";
-import {
-  postTextSources,
-  redditPostKinds,
-  reportedStates,
-  socialPlatforms,
-  xTiers,
-} from "./model.js";
+import { postTextSources, redditPostKinds, reportedStates, socialPlatforms } from "./model.js";
 
 export const promptNameMax = 200;
 export const customTextMax = 5000;
@@ -63,7 +57,6 @@ export const redditFieldsSchema = z
   .strict();
 
 export const platformSchema = z.enum(socialPlatforms);
-export const xTierSchema = z.enum(xTiers);
 
 // The page's bodies (`edge/http/social.ts`).
 export const choiceBody = z.object({ choice: projectPostChoiceSchema.nullable() }).strict();

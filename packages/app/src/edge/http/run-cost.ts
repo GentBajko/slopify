@@ -4,6 +4,7 @@ import { z } from "zod";
 import { projectExists } from "../../slices/admission/repo.js";
 import { runCostOf } from "../../slices/run-cost/panel.js";
 import type { AppDeps } from "./app.js";
+import { projectGone } from "./gone.js";
 import { onInvalid, problem } from "./problem.js";
 
 const idParam = z.object({ id: z.string().min(1).max(64) });
@@ -20,7 +21,7 @@ export function runCostRoutes(deps: AppDeps) {
     if (!projectExists(deps.db, id))
       return problem(c, {
         status: 404,
-        detail: "This project no longer exists. Go back to Projects to pick another.",
+        detail: projectGone,
       });
     return c.json(runCostOf(deps.db, id));
   });

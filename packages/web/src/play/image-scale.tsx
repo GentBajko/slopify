@@ -79,7 +79,9 @@ export function ImageScaleControl({
               { value: "minutes", label: "Every N minutes" },
               { value: "hour", label: "N per hour" },
             ]}
-            onChange={(every) => edit({ every, value: convert(scale.value, scale.every, every) })}
+            onChange={(every) =>
+              edit({ every, value: convertRate(scale.value, scale.every, every) })
+            }
           />
           {scale.every === "minutes" ? <span>One image every</span> : null}
           <Input
@@ -109,7 +111,7 @@ export function ImageScaleControl({
 }
 
 // Switching how the rate is given keeps the rate: every 5 minutes is 12 per hour.
-function convert(value: string, from: Every, to: Every): string {
+export function convertRate(value: string, from: Every, to: Every): string {
   if (from === to) return value;
   const typed = Number(value.trim());
   if (value.trim() === "" || !Number.isFinite(typed) || typed <= 0) return value;

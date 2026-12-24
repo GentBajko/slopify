@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/kit/empty-state";
 import { Field, Input } from "@/components/kit/field";
 import { PageHeader } from "@/components/kit/layout";
 import { List, ListRow } from "@/components/kit/list-row";
+import { plural } from "@/lib/format";
 import { ChannelRoute, type ChannelTab } from "./channel";
 
 // Channels. With one channel there is nothing to pick between, so the page is that channel's
@@ -250,7 +251,7 @@ export function ChannelsRoute({
 export function channelMeta(channel: ChannelSummary): string {
   return [
     channel.isDefault ? "Default · videos with no channel land here" : undefined,
-    `${String(channel.templates)} ${channel.templates === 1 ? "template" : "templates"}`,
+    `${plural(channel.templates, "template")}`,
     `${String(channel.cast)} in the cast`,
     briefLine(channel.seriesBrief),
   ]

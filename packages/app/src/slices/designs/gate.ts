@@ -1,8 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { render } from "../admission/substitute.js";
-import { fontAdvances, mappedCodepoints } from "../fonts/sfnt.js";
+import { fontAdvances } from "../fonts/sfnt.js";
 import type { CheckFont } from "./check-text.js";
+import { missingLetters } from "./check-text.js";
 import { designFields } from "./fields.js";
 import { frames } from "./frames.js";
 import { type LayoutFont, layoutText } from "./layout.js";
@@ -115,14 +116,7 @@ export async function contextChecks(
       );
       continue;
     }
-    const letters = [...new Set([...filled].filter((ch) => ch.trim() !== ""))];
-    const found = mappedCodepoints(
-      font.bytes,
-      font.faceIndex,
-      letters.map((ch) => ch.codePointAt(0) ?? 0),
-    );
-    const missing =
-      found === undefined ? [] : letters.filter((ch) => !found.has(ch.codePointAt(0) ?? 0));
+    const missing = missingLetters(font, filled);
     if (missing.length > 0)
       fontProblems.push(
         `The font ${font.name} has no ${missing.map((ch) => `“${ch}”`).join(" ")} for the sample of ${where}. Choose another font for it under Text layout, or upload one that has ${missing.length === 1 ? "it" : "them"}.`,

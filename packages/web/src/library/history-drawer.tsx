@@ -14,6 +14,7 @@ import { Drawer } from "@/components/kit/drawer";
 import { Field, HelpLine, Select } from "@/components/kit/field";
 import { List, ListRow } from "@/components/kit/list-row";
 import { SectionHead } from "@/components/kit/section-head";
+import { dateAndTime } from "@/lib/format";
 import { keys } from "@/queries";
 import { DiffColumns } from "./diff-view";
 
@@ -96,36 +97,29 @@ export function HistoryDrawer({
         <section className="flex flex-col gap-3">
           <SectionHead title="Compare two versions" as="h3" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Older">
-              <Select
-                value={before === undefined ? "" : String(before)}
-                disabled={versions.length === 0}
-                onChange={(event) =>
-                  setPicked((now) => ({ ...now, before: Number(event.currentTarget.value) }))
-                }
-              >
-                {versions.map((one) => (
-                  <option key={one.version} value={one.version}>
-                    {versionLabel(one, latest)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Newer">
-              <Select
-                value={after === undefined ? "" : String(after)}
-                disabled={versions.length === 0}
-                onChange={(event) =>
-                  setPicked((now) => ({ ...now, after: Number(event.currentTarget.value) }))
-                }
-              >
-                {versions.map((one) => (
-                  <option key={one.version} value={one.version}>
-                    {versionLabel(one, latest)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            {(
+              [
+                ["Older", "before", before],
+                ["Newer", "after", after],
+              ] as const
+            ).map(([label, side, version]) => (
+              <Field key={side} label={label}>
+                <Select
+                  value={version === undefined ? "" : String(version)}
+                  disabled={versions.length === 0}
+                  onChange={(event) => {
+                    const chosen = Number(event.currentTarget.value);
+                    setPicked((now) => ({ ...now, [side]: chosen }));
+                  }}
+                >
+                  {versions.map((one) => (
+                    <option key={one.version} value={one.version}>
+                      {versionLabel(one, latest)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ))}
           </div>
           {older === undefined || newer === undefined ? (
             <p className="m-0 text-small text-ink-2">
@@ -200,7 +194,5 @@ function versionLabel(version: LibraryVersion, latest: number | undefined): stri
 
 export function when(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? iso
-    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return Number.isNaN(date.getTime()) ? iso : dateAndTime.format(date);
 }

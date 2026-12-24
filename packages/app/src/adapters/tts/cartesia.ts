@@ -1,17 +1,10 @@
 import { z } from "zod";
-import { redact } from "../../kernel/log.js";
 import type { ModelInfo } from "../../kernel/ports/model.js";
 import { providerError } from "../../kernel/ports/model.js";
 import type { TtsAudio, TtsPort, TtsRequest } from "../../kernel/ports/tts.js";
-import { httpFailure, noAudio, voiceFix } from "../explain.js";
-import {
-  failureText,
-  httpProviderError,
-  kindOfStatus,
-  requireKey,
-  safeJson,
-} from "../http-failure.js";
-import { modelAccessOf } from "../model-access.js";
+import { noAudio } from "../explain.js";
+import { failureText, requireKey, safeJson } from "../http-failure.js";
+import { voiceFailure } from "./voice-failure.js";
 import { cartesiaLanguages, lookUp } from "./voice-languages.js";
 
 // The HTTP gateway adapter for Cartesia. `fetch` and
@@ -99,26 +92,6 @@ function keyOf(deps: CartesiaDeps): string {
   return requireKey(deps.key(), "Cartesia");
 }
 
-async function failure(response: Response, voiceId: string): Promise<Error> {
-  const text = await failureText(response);
-  const message = redact(detailOf(text) || response.statusText);
-  return httpProviderError(
-    response,
-    kindOfStatus(response.status),
-    // `voice_not_found` has to say which voice was asked for; Cartesia's
-    // own message does not repeat the id.
-    httpFailure({
-      provider: "Cartesia",
-      status: response.status,
-      detail: message,
-      subject: `narration request for voice "${voiceId}"`,
-      fix: voiceFix(voiceId),
-    }),
-    undefined,
-    modelAccessOf(response.status, text),
-  );
-}
-
 function detailOf(text: string): string {
   const parsed = errorBody.safeParse(safeJson(text));
   if (!parsed.success) {
@@ -129,4 +102,11 @@ function detailOf(text: string): string {
   // both are the provider's own words, so both are shown.
   const parts = [code, message].filter((part) => part !== undefined && part !== "");
   return parts.length === 0 ? text.trim() : parts.join(": ");
+}
+
+// `voice_not_found` has to say which voice was asked for; Cartesia's own message does not
+// repeat the id.
+async function failure(response: Response, voiceId: string): Promise<Error> {
+  const body = await failureText(response);
+  return voiceFailure(response, "Cartesia", { body, detail: detailOf(body), voiceId });
 }

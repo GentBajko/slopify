@@ -1,14 +1,13 @@
 import { auditionLineMax } from "@app/slices/voices/audition.js";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactElement, useEffect, useId, useState } from "react";
-import { quoteAuditions, speakAudition } from "@/api";
+import { useQuery } from "@tanstack/react-query";
+import { type ReactElement, useId, useState } from "react";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { HelpLine, Textarea } from "@/components/kit/field";
 import { Fold } from "@/components/kit/fold";
 import { helpScope } from "@/components/kit/info-tip";
-import { usd } from "@/lib/format";
 import { narrationAliasesQuery } from "@/queries";
+import { useAudition } from "@/voices/use-audition";
 import { spokenText } from "./article-task";
 import type { PlayFormState } from "./state";
 
@@ -27,8 +26,6 @@ export function samplePassage(text: string, limit = 280): string {
 export function VoiceSample({ form }: { readonly form: PlayFormState }): ReactElement {
   const { api } = useApp();
   const id = useId();
-  const { provider, model, voice } = form.audio;
-  const ready = provider !== "" && model !== "" && voice !== "";
   const useAliases = form.audio.useNarrationAliases === true;
   const aliases = useQuery({ ...narrationAliasesQuery(api), enabled: useAliases });
   const [typed, setTyped] = useState<string | undefined>(undefined);
@@ -38,34 +35,7 @@ export function VoiceSample({ form }: { readonly form: PlayFormState }): ReactEl
       : "";
   const passage = (typed ?? suggested).slice(0, auditionLineMax);
   const said = spokenText(passage, useAliases ? aliases.data?.aliases : undefined).text.trim();
-  const quote = useQuery({
-    queryKey: ["audition-quote", provider, model, said],
-    queryFn: () => quoteAuditions(api, [{ speaker: "Sample", provider, model, text: said }]),
-    enabled: ready && said !== "",
-    staleTime: 60_000,
-  });
-  const [url, setUrl] = useState<string | undefined>(undefined);
-  useEffect(
-    () => () => {
-      if (url !== undefined) URL.revokeObjectURL(url);
-    },
-    [url],
-  );
-  const speak = useMutation({
-    mutationFn: () => speakAudition(api, { provider, model, voice, text: said }),
-    onSuccess: (blob) => {
-      const next = URL.createObjectURL(blob);
-      setUrl(next);
-      void new Audio(next).play().catch(() => {});
-    },
-  });
-  const estimate = quote.data?.estimate;
-  const price =
-    estimate === undefined || estimate === null
-      ? undefined
-      : estimate.unknown > 0
-        ? "price unknown"
-        : `about ${usd(estimate.high)}`;
+  const { ready, speak, url, price } = useAudition(form.audio, said, "Sample", said !== "");
   return (
     <Fold className="col-span-full" summary="Sample of your text in this voice">
       <div className="flex flex-col gap-3 pt-2 pb-3">

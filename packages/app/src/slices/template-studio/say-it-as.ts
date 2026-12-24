@@ -10,19 +10,22 @@ import {
   aliasWrittenMax,
   type NarrationAlias,
 } from "../../kernel/ports/narration-aliases.js";
+import { escapeRegExp } from "../../kernel/words.js";
 import { projectExists } from "../admission/repo.js";
 import { estimateRequests } from "../estimate/index.js";
 import { listNarrationAliases, saveNarrationAliases } from "../narration/aliases-library.js";
 import { parsePronunciationGlossary } from "../narration/pronunciation.js";
 import type { DraftReviewDeps } from "../play-drafts/model.js";
+import { templateGone } from "../project-templates/gone.js";
 import { templateById } from "../project-templates/repo.js";
 import { outputPath } from "../storage/layout.js";
 import { outputsOf } from "../storage/repo.js";
-import { type BudgetRoom, budgetRoom, budgetWords, fitsBudget } from "./budget.js";
+import { priceRefusal } from "./accept-price.js";
+import { type BudgetRoom, budgetRoom, fitsBudget } from "./budget.js";
 import { enqueueJob } from "./jobs.js";
 import type { StudioRefusal, StudioResult } from "./model.js";
 import { sampleOf, setSampleVersion } from "./repo.js";
-import { exceedsAcknowledged, type UnknownAcks } from "./save.js";
+import type { UnknownAcks } from "./save.js";
 
 // Voice → "Say it as…": the names the sample's script says that a voice may get wrong (its
 // Pronunciation Glossary, and words Library → Narration aliases already change), each with the
@@ -43,7 +46,6 @@ const linesMax = 50;
 // The script read for its sentences: a sample's is an outline and a chapter, well under this.
 const scriptBytesMax = 2_000_000;
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 const wordPattern = (word: string) =>
   new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(word)}(?![\\p{L}\\p{N}])`, "giu");
 
@@ -145,13 +147,10 @@ export interface PronunciationsView {
   readonly problem: string | null;
 }
 
-const missingTemplate =
-  "This template no longer exists; it may have been deleted. Go to Templates to see your templates.";
-
 export function pronunciationsOf(deps: SayItAsDeps, templateId: string): PronunciationsView {
   const head = templateById(deps.db, templateId);
   if (head === undefined)
-    return { names: [], aliasesOn: false, voice: null, problem: missingTemplate };
+    return { names: [], aliasesOn: false, voice: null, problem: templateGone };
   const { audio } = head.document.form;
   const voice =
     audio.provider !== "" && audio.model !== "" && audio.voice !== ""
@@ -213,7 +212,7 @@ export function quoteSayItAs(
   ask: { readonly written: string; readonly spoken: string },
 ): StudioResult<SayItAsQuote> {
   const head = templateById(deps.db, templateId);
-  if (head === undefined) return { ok: false, reason: "not-found", message: missingTemplate };
+  if (head === undefined) return { ok: false, reason: "not-found", message: templateGone };
   const budget = budgetRoom(deps.db, deps.clock.now(), deps.timeZone);
   const { audio } = head.document.form;
   if (audio.useNarrationAliases !== true)
@@ -265,8 +264,6 @@ export function quoteSayItAs(
   };
 }
 
-const money = (value: number) => `$${value.toFixed(2)}`;
-
 export type SayItAsResult =
   | {
       readonly ok: true;
@@ -305,30 +302,21 @@ export async function sayItAs(
   if (!quoted.ok) return quoted;
   const quote = quoted.value;
   if (quote.problem !== null) return { ok: false, reason: "invalid-input", message: quote.problem };
-  if (exceedsAcknowledged(quote.high, acknowledgedHigh))
-    return {
-      ok: false,
-      reason: "cost-changed",
-      message: `Voicing these lines again now costs about ${money(quote.high)}, more than the ${money(acknowledgedHigh)} you saw. Press Save again to accept the new price.`,
-      quote,
-    };
-  if (quote.unknown > 0 && acknowledgedUnknown !== true)
-    return {
-      ok: false,
-      reason: "cost-changed",
-      message:
+  const refused = priceRefusal(
+    quote,
+    { acknowledgedHigh, acknowledgedUnknown },
+    {
+      subject: "Voicing these lines again",
+      press: "Save",
+      unknown:
         "This voice has no known price. Tick that you accept unknown costs, then press Save again.",
-      quote,
-    };
-  if (!quote.fits)
-    return {
-      ok: false,
-      reason: "over-budget",
-      message: `${budgetWords(quote.budget, quote, "Voicing these lines again")}, or try again tomorrow.`,
-      quote,
-    };
+      spender: "Voicing these lines again",
+      instead: ", or try again tomorrow",
+    },
+  );
+  if (refused !== undefined) return refused;
   const head = templateById(deps.db, templateId);
-  if (head === undefined) return { ok: false, reason: "not-found", message: missingTemplate };
+  if (head === undefined) return { ok: false, reason: "not-found", message: templateGone };
   const alias: NarrationAlias = { written, spoken, wholeWord: true, caseSensitive: false };
   const at = deps.clock.now().toISOString();
   return transact(deps.db, (): SayItAsResult => {

@@ -40,6 +40,7 @@ import { ConfirmDialog } from "@/components/kit/dialog";
 import { HelpLine } from "@/components/kit/field";
 import { helpScope } from "@/components/kit/info-tip";
 import { useToast } from "@/components/kit/toast";
+import { copyText } from "@/lib/clipboard";
 import { shortcuts } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { keys } from "@/queries";
@@ -48,6 +49,7 @@ import { outputsOf, roleOf } from "./body.js";
 import { OnYoutube } from "./on-youtube.js";
 import { useOutputText } from "./parts.js";
 import { NamesNarratedNotice } from "./pronunciation-check.js";
+import { useReadOnlySample } from "./read-only.js";
 import { ReleaseTimes } from "./release-times.js";
 import { RegenerateNowContext } from "./revision-action-context.js";
 import { YoutubeCopyContext } from "./section-copy.js";
@@ -60,7 +62,7 @@ import {
   splitTags,
   TagChips,
 } from "./youtube-field.js";
-import { SampleNote, useSampleProject } from "./youtube-sample.js";
+import { SampleNote } from "./youtube-sample.js";
 
 const labels: Readonly<Record<DescriptionField, string>> = {
   summary: "Summary",
@@ -97,7 +99,7 @@ export function YoutubeBlock({ stage, project, outputs }: Omit<BodyProps, "actio
   // Writing it again remakes only this step, at once: it saves a version with it marked.
   const regenerateNow = use(RegenerateNowContext);
   const shared = use(YoutubeCopyContext);
-  const sample = useSampleProject(project.id);
+  const sample = useReadOnlySample(project.id);
   const [rewriting, setRewriting] = useState(false);
   const edits = useQuery({
     queryKey: keys.youtubeEdits(project.id),
@@ -248,13 +250,8 @@ export function YoutubeBlock({ stage, project, outputs }: Omit<BodyProps, "actio
       : undefined;
   const copy = (text: string, what: string) => {
     const failed = `Couldn't copy the ${what}. Select the text in the YouTube section and copy it.`;
-    if (!navigator.clipboard) {
-      notify(failed, "error");
-      return;
-    }
-    void navigator.clipboard.writeText(text).then(
-      () => notify(`Copied the ${what}.`, "success"),
-      () => notify(failed, "error"),
+    void copyText(text).then((copied) =>
+      copied ? notify(`Copied the ${what}.`, "success") : notify(failed, "error"),
     );
   };
   copyLatest.current = written

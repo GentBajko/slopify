@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { sha256 } from "../../kernel/hash.js";
+import { toMillis } from "../../kernel/numbers.js";
 import type { Format } from "../../kernel/pipeline.js";
 import type { MotionStyle } from "../admission/model.js";
 import { type CaptionCue, captionCues } from "../subtitles/captions.js";
@@ -167,14 +168,14 @@ export function stableJson(value: unknown): string {
 }
 
 export function stylePreviewHash(settings: StylePreviewSettings): string {
-  return createHash("sha256").update(stableJson(settings)).digest("hex");
+  return sha256(stableJson(settings));
 }
 
 // How long the rendered preview runs: a Shorts preview at a higher speed is shorter.
 export function previewSeconds(settings: StylePreviewSettings): number {
-  if (settings.short !== undefined) return round(stylePreviewSeconds / settings.short.speed);
+  if (settings.short !== undefined) return toMillis(stylePreviewSeconds / settings.short.speed);
   const { shotSeconds, shots } = previewShots(settings);
-  return round(shotSeconds * shots);
+  return toMillis(shotSeconds * shots);
 }
 
 // ceiling: a pause this long between two words of the sample narration starts a new phrase,
@@ -220,8 +221,8 @@ export function previewWords(
     chunk.forEach((word, index) => {
       timed.push({
         text: word,
-        start: round(phrase.start + index * each),
-        end: round(phrase.start + (index + 1) * each),
+        start: toMillis(phrase.start + index * each),
+        end: toMillis(phrase.start + (index + 1) * each),
       });
     });
   }
@@ -239,10 +240,10 @@ export function previewCues(
   for (let start = 0; start < seconds; start += stylePreviewSeconds)
     for (const word of once)
       if (start + word.end <= seconds)
-        words.push({ ...word, start: round(start + word.start), end: round(start + word.end) });
+        words.push({
+          ...word,
+          start: toMillis(start + word.start),
+          end: toMillis(start + word.end),
+        });
   return captionCues(words);
-}
-
-function round(value: number): number {
-  return Math.round(value * 1000) / 1000;
 }

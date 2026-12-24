@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { ProviderFamily } from "@app/slices/settings/model.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -240,7 +241,7 @@ export function SettingsRoute({
                   (notes) => onNote(notes.current ?? undefined),
                   (error: unknown) => {
                     notify(
-                      `What's new did not open: ${error instanceof Error ? error.message : String(error)} Open Settings → What's new to try again.`,
+                      `What's new did not open: ${errorText(error)} Open Settings → What's new to try again.`,
                       "error",
                     );
                   },

@@ -10,6 +10,7 @@ import { Field, HelpLine, Input, Select } from "@/components/kit/field";
 import { helpScope } from "@/components/kit/info-tip";
 import { SectionHead } from "@/components/kit/section-head";
 import { Status } from "@/components/kit/status";
+import { browserZone } from "@/lib/zoned";
 import { keys } from "@/queries";
 import {
   createSchedule,
@@ -102,7 +103,7 @@ export function ScheduleRows({
         templateId: template.id,
         templateVersion: template.headVersion,
         cadence: { kind: "by-date" as const, time: saved.schedule?.time ?? "09:00" },
-        timezone: schedule?.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"),
+        timezone: schedule?.timezone ?? browserZone(),
         missedPolicy: missedShown,
         overlapPolicy: "skip" as const,
         spendLimitCents: limit,

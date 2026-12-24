@@ -1,4 +1,5 @@
 import { setFiles } from "../../fill.js";
+import { fillAltTexts } from "../alt-texts.js";
 import { findAllIn, findIn, missingOf, type SiteSelectors } from "../find.js";
 import { siteMatches } from "../matches.js";
 import { typeRich } from "../rich-text.js";
@@ -10,7 +11,6 @@ import {
   postText,
   type Site,
   type SiteReport,
-  setTextValue,
   startsLike,
   typedNote,
   until,
@@ -115,22 +115,12 @@ async function fill(context: FillContext): Promise<SiteReport> {
 }
 
 async function altTexts(context: FillContext, alts: readonly string[]): Promise<Note> {
-  const boxes = await until(context.waits, () => {
-    const found = findAllIn(context.doc, selectors.alt);
-    return found.length > 0 ? found : null;
-  });
-  if (boxes === null)
-    return {
-      ok: false,
-      message:
-        "Slopify didn't find Bluesky's alt text boxes. Press ALT on each picture and paste its text (Copy has them, one per line).",
-      copy: alts.join("\n"),
-    };
-  alts.forEach((alt, index) => {
-    const box = boxes[index];
-    if (box !== undefined && alt !== "") setTextValue(box as HTMLTextAreaElement, alt);
-  });
-  return { ok: true, message: "Alt text filled." };
+  return fillAltTexts(
+    context,
+    selectors.alt,
+    alts,
+    "Slopify didn't find Bluesky's alt text boxes. Press ALT on each picture and paste its text (Copy has them, one per line).",
+  );
 }
 
 function published(doc: Document, location: URL): Published | null {

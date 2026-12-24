@@ -1,3 +1,4 @@
+import { listOf, plural } from "../../kernel/words.js";
 import { detectSlots, filledKeywords } from "../admission/substitute.js";
 import { isReserved } from "../keywords/model.js";
 import type { PlayDraftDocument } from "../play-drafts/schema.js";
@@ -100,11 +101,6 @@ export function freeChecks(input: FreeCheckInput): readonly Check[] {
   ];
 }
 
-function list(names: readonly string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
-}
-
 // A keyword is filled when it has a value, is the topic a schedule fills each run, or is one
 // Slopify fills itself ({{Scene}}, {{Appearance}} and every {{Slopify_…}} name).
 function keywordsCheck(input: FreeCheckInput): Check {
@@ -133,7 +129,7 @@ function keywordsCheck(input: FreeCheckInput): Check {
   return {
     id: "keywords",
     ok: false,
-    sentence: `${empty.length === 1 ? "A keyword is" : "Keywords are"} empty: ${list(empty.map((name) => `{{${name}}}`))}. A run would send the prompt with nothing in ${empty.length === 1 ? "its place" : "their place"}.`,
+    sentence: `${empty.length === 1 ? "A keyword is" : "Keywords are"} empty: ${listOf(empty.map((name) => `{{${name}}}`))}. A run would send the prompt with nothing in ${empty.length === 1 ? "its place" : "their place"}.`,
     fix: {
       label: `Fill them in ${sectionLabel.subject}`,
       href: studioHref(input.templateId, "subject"),
@@ -327,7 +323,7 @@ function releaseSlotsCheck(input: FreeCheckInput): Check {
       return {
         id: "release-slots",
         ok: false,
-        sentence: `${nameOf(schedule)} runs on ${list(missing.map((day) => weekdays[day] ?? String(day)))} but has no release time for ${missing.length === 1 ? "that day" : "those days"}.`,
+        sentence: `${nameOf(schedule)} runs on ${listOf(missing.map((day) => weekdays[day] ?? String(day)))} but has no release time for ${missing.length === 1 ? "that day" : "those days"}.`,
         fix: {
           label: `Add the release times in ${schedule.name}`,
           href: scheduleHref(schedule.id),
@@ -398,8 +394,8 @@ function unpricedSentence(cost: {
 }): string {
   const names = cost.unpriced ?? [];
   return names.length === 0
-    ? `${String(cost.unknown)} ${cost.unknown === 1 ? "step has" : "steps have"} no known price and ${cost.unknown === 1 ? "isn't" : "aren't"} counted.`
-    : `Not counted, with no known price: ${list(names)}.`;
+    ? `${plural(cost.unknown, "step has", "steps have")} no known price and ${cost.unknown === 1 ? "isn't" : "aren't"} counted.`
+    : `Not counted, with no known price: ${listOf(names)}.`;
 }
 
 function answerersCheck(input: FreeCheckInput): Check {

@@ -35,13 +35,6 @@ export function providedReviews(db: DatabaseSync, revisionId: string): readonly 
       dependencyFingerprint: row.dependency_fingerprint,
     }));
 }
-export function applyProvidedReviews(
-  db: DatabaseSync,
-  revisionId: string,
-  plan: RevisionWorkPlan,
-): RevisionWorkPlan {
-  return applyReviews(providedReviews(db, revisionId), plan);
-}
 export function applyReviews(
   reviews: readonly ProvidedReview[],
   plan: RevisionWorkPlan,

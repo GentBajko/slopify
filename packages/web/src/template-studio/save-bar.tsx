@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { PlayDraftDocument } from "@app/slices/play-drafts/model.js";
 import type { StudioView } from "@app/slices/template-studio/schema.js";
 import { useQueryClient } from "@tanstack/react-query";
@@ -58,7 +59,7 @@ export function SaveBar({
     } catch (error) {
       setStatus({
         tone: "error",
-        text: `The template wasn't saved: ${error instanceof Error ? error.message : String(error)} Press Save again.`,
+        text: `The template wasn't saved: ${errorText(error)} Press Save again.`,
       });
     } finally {
       setSaving(false);

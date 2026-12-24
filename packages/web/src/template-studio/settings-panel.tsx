@@ -4,7 +4,7 @@ import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { Field, Input } from "@/components/kit/field";
 import { Switch } from "@/components/kit/switch";
-import { usd } from "@/lib/format";
+import { plural, usd } from "@/lib/format";
 import {
   about,
   forAllKey,
@@ -53,7 +53,7 @@ function BudgetField(): ReactElement {
     return <div role="status" aria-busy="true" className="h-20 rounded-control bg-raised" />;
   const unpriced =
     data.today.unpriced > 0
-      ? ` plus ${String(data.today.unpriced)} ${data.today.unpriced === 1 ? "call" : "calls"} with no known price`
+      ? ` plus ${plural(data.today.unpriced, "call")} with no known price`
       : "";
   const saved = save.variables;
   return (
@@ -169,7 +169,7 @@ function SamplesForAll(): ReactElement {
       if (reply.ok)
         setNote({
           error: false,
-          text: `Queued ${String(reply.queued)} ${reply.queued === 1 ? "sample" : "samples"}${reply.held > 0 ? `; ${String(reply.held)} wait, as each template's Edit template page says` : ""}. They are made one at a time in the background.`,
+          text: `Queued ${plural(reply.queued, "sample")}${reply.held > 0 ? `; ${String(reply.held)} wait, as each template's Edit template page says` : ""}. They are made one at a time in the background.`,
         });
       else {
         setNote({ error: true, text: reply.message });

@@ -2,7 +2,7 @@ import { defaultLoudness } from "@app/slices/loudness/model.js";
 import type { Appearance, AppSettings } from "@app/slices/settings/model.js";
 import type { ClipEncodeSpeed, RenderPriority, VideoEncoder } from "@app/slices/video/encoding.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { saveAppSettings } from "@/api";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
@@ -11,7 +11,7 @@ import { Fold } from "@/components/kit/fold";
 import { helpScope } from "@/components/kit/info-tip";
 import { SectionHead } from "@/components/kit/section-head";
 import { Segmented } from "@/components/kit/switch";
-import { SavedTick, savedTickMs } from "@/components/saved-tick";
+import { SavedTick, useSavedTick } from "@/components/saved-tick";
 import { keys, settingsQuery, videoEncodersQuery } from "@/queries";
 import { englishModelChoices } from "@/subtitles/model-facts";
 import { LoudnessControls } from "@/video/loudness-controls";
@@ -111,13 +111,7 @@ export function ProductionDefaults(): ReactElement {
   const { data, view } = useSettingsData();
   const save = useSaveSettings();
   const [typed, setTyped] = useState<string | undefined>(undefined);
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), savedTickMs);
-    return () => clearTimeout(timer);
-  }, [saved]);
+  const [saved, setSaved] = useSavedTick();
 
   if (data === undefined) return view ?? <span />;
   const current = data;

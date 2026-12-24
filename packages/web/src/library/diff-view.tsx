@@ -1,5 +1,6 @@
 import { type DiffPart, diffCounts, sideOf, wordDiff } from "@app/slices/library/diff.js";
 import { type ReactElement, useMemo } from "react";
+import { plural } from "@/lib/format";
 
 // Two texts side by side, the older on the left with its removed words struck through and the
 // newer on the right with its added words marked. Word-level (`slices/library/diff.ts`), so a
@@ -23,7 +24,7 @@ export function DiffColumns({
       <p className="m-0 text-small text-ink-2">
         {counts.added === 0 && counts.removed === 0
           ? "The two texts are the same."
-          : `${String(counts.added)} ${counts.added === 1 ? "word" : "words"} added, ${String(counts.removed)} removed.`}
+          : `${plural(counts.added, "word")} added, ${String(counts.removed)} removed.`}
       </p>
       <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
         <DiffSide label={beforeLabel} parts={sideOf(parts, "before")} />

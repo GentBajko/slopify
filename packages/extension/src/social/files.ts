@@ -43,3 +43,11 @@ export function fromBase64(base64: string, media: PostMedia): File {
   for (let at = 0; at < binary.length; at++) bytes[at] = binary.charCodeAt(at);
   return new File([bytes], media.filename, { type: media.contentType });
 }
+
+export function toBase64(bytes: ArrayBuffer): string {
+  let binary = "";
+  const view = new Uint8Array(bytes);
+  for (let at = 0; at < view.length; at += 0x8000)
+    binary += String.fromCharCode(...view.subarray(at, at + 0x8000));
+  return btoa(binary);
+}

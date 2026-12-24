@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { chmod, lchown, lstat, mkdir, open, readdir, readlink } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { hasErrnoCode } from "../../kernel/errors.js";
+import { isInside } from "../../kernel/paths.js";
 
 export interface Identity {
   readonly dev: string;
@@ -22,10 +23,6 @@ export async function assertIdentity(path: string, expected: Identity): Promise<
   const actual = await identity(path);
   if (actual.dev !== expected.dev || actual.ino !== expected.ino)
     throw new Error(`Directory identity changed: ${path}`);
-}
-export function contains(root: string, path: string): boolean {
-  const r = relative(root, path);
-  return r === "" || (r !== ".." && !r.startsWith(`..${sep}`) && !isAbsolute(r));
 }
 export async function safePath(
   path: string,
@@ -51,10 +48,10 @@ export async function safePath(
   ];
   if (
     forbidden.includes(path) ||
-    contains(stateRoot, path) ||
-    contains(path, stateRoot) ||
+    isInside(stateRoot, path) ||
+    isInside(path, stateRoot) ||
     ["/proc", "/sys", "/dev", "/etc", "/usr", "/bin", "/sbin", "/lib", "/var/lib/docker"].some(
-      (p) => contains(p, path),
+      (p) => isInside(p, path),
     )
   )
     throw new Error(

@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import { type ErrorComponentProps, useLocation, useRouter } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { useDocumentTitle } from "@/components/document-title";
@@ -38,7 +39,7 @@ export function NotFoundRoute(): ReactElement {
 export function RouteError({ error, reset }: ErrorComponentProps): ReactElement {
   const router = useRouter();
   useDocumentTitle("Something went wrong");
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorText(error);
   return (
     <div>
       <PageHeader title="This screen stopped working" />

@@ -7,6 +7,7 @@ import { redact } from "../../kernel/log.js";
 import type { Paths } from "../../kernel/paths.js";
 import { projectExists } from "../admission/repo.js";
 import { playDraftDocumentSchema } from "../play-drafts/schema.js";
+import { templateGone } from "../project-templates/gone.js";
 import { templateById } from "../project-templates/repo.js";
 import { templateNameMax } from "../project-templates/schema.js";
 import { templateSetup } from "../project-templates/setup.js";
@@ -190,8 +191,7 @@ export async function exportPack(
     return {
       ok: false,
       reason: "not-found",
-      message:
-        "This template no longer exists; it may have been deleted. Go to Templates to see your templates.",
+      message: templateGone,
     };
   // What its schedules run: the newest version, or once it was first approved for schedules,
   // the newest approved one.

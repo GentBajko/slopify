@@ -6,6 +6,7 @@ import { Callout } from "@/components/kit/callout";
 import { Fold } from "@/components/kit/fold";
 import { TextLink } from "@/components/kit/link";
 import { DataTable } from "@/components/kit/stats";
+import { plural } from "@/lib/format";
 import { pronunciationGapsQuery, pronunciationsHeardQuery } from "@/queries";
 
 // Does this video say the names right? One calm line at each of the two moments where a wrong
@@ -106,7 +107,7 @@ export function NamesAheadNotice({
     <Callout title={data.notice}>
       <Fold
         summary="Every mention"
-        state={`${String(proper.length)} ${proper.length === 1 ? "name" : "names"}`}
+        state={`${plural(proper.length, "name")}`}
         remember="project.names-ahead"
       >
         <UnguidedTable names={proper} caption="Names this article says that nothing pronounces" />
@@ -138,7 +139,7 @@ export function NamesNarratedNotice({
       {different.length === 0 ? null : (
         <Fold
           summary="Names that came out as another sound"
-          state={`${String(different.length)} ${different.length === 1 ? "name" : "names"}`}
+          state={`${plural(different.length, "name")}`}
           remember="project.names-different"
         >
           <HeardTable
@@ -159,7 +160,7 @@ export function NamesNarratedNotice({
       {guessed.length === 0 ? null : (
         <Fold
           summary="Names the voice guessed"
-          state={`${String(guessed.length)} ${guessed.length === 1 ? "name" : "names"}`}
+          state={`${plural(guessed.length, "name")}`}
           remember="project.names-guessed"
         >
           <UnguidedTable
@@ -176,7 +177,7 @@ export function NamesNarratedNotice({
       {uneven.length === 0 ? null : (
         <Fold
           summary="Names heard more than one way"
-          state={`${String(uneven.length)} ${uneven.length === 1 ? "name" : "names"}`}
+          state={`${plural(uneven.length, "name")}`}
           remember="project.names-uneven"
         >
           <HeardTable

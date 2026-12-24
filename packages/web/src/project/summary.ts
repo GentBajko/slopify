@@ -7,6 +7,7 @@ import {
 } from "@app/slices/admission/state-words.js";
 import { documentThemeLabel } from "@app/slices/document/model.js";
 import type { Output } from "@app/slices/storage/model.js";
+import { capitalised, plural } from "@/lib/format";
 import { stageWords } from "@/lib/stage-words";
 
 // The one-line summary in the middle of a rundown row: "7 chapters researched · 41
@@ -126,10 +127,6 @@ export function activityText(stage: Stage): string | undefined {
   return activity.label;
 }
 
-export function capitalised(text: string): string {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
-
 // How far a running stage is, 0 to 1, for a meter: its named step's own progress when it has
 // one, else its whole count. Undefined when there is nothing to measure.
 export function stageFraction(stage: Stage): number | undefined {
@@ -173,7 +170,7 @@ function done(kind: StageKind, mine: readonly Output[], project: ProjectSummary)
       return join([duration(total(mine)), withParts(named)]);
     }
     case "images":
-      return count(mine.filter((output) => output.role === "image").length, "image");
+      return plural(mine.filter((output) => output.role === "image").length, "image");
     case "thumbnail":
       return mine.length === 0 ? "Thumbnail ready" : "1 thumbnail";
     // An audiobook or a podcast is listened to: its video's shape is not news.
@@ -219,10 +216,6 @@ export function duration(ms: number | undefined): string | undefined {
 
 export function percent(current: number, total: number): number {
   return total <= 0 ? 0 : Math.min(100, Math.max(0, Math.round((current / total) * 100)));
-}
-
-function count(many: number, noun: string): string {
-  return many === 1 ? `1 ${noun}` : `${String(many)} ${noun}s`;
 }
 
 // "with intro and outro", "with intro": the narration's other parts.

@@ -178,15 +178,7 @@ export function selectOutputRecord(
   slot: string,
   recordId: string,
 ): void {
-  transact(db, () => {
-    db.prepare(
-      "UPDATE revision_outputs SET selected=0 WHERE revision_id=? AND slot=? AND selected=1",
-    ).run(revisionId, slot);
-    const result = db
-      .prepare("UPDATE revision_outputs SET selected=1 WHERE id=? AND revision_id=? AND slot=?")
-      .run(recordId, revisionId, slot);
-    if (Number(result.changes) !== 1) throw new Error("Published output record was not found.");
-  });
+  selectRecord(db, "output", { revisionId, place: slot, recordId });
 }
 
 export function selectPieceRecord(
@@ -195,14 +187,26 @@ export function selectPieceRecord(
   key: string,
   recordId: string,
 ): void {
+  selectRecord(db, "piece", { revisionId, place: key, recordId });
+}
+
+// One record is the selected one of its place in a version: the output of a slot, the piece of
+// a key.
+function selectRecord(
+  db: DatabaseSync,
+  kind: "output" | "piece",
+  chosen: { readonly revisionId: string; readonly place: string; readonly recordId: string },
+): void {
+  const table = kind === "output" ? "revision_outputs" : "revision_pieces";
+  const column = kind === "output" ? "slot" : "piece_key";
   transact(db, () => {
     db.prepare(
-      "UPDATE revision_pieces SET selected=0 WHERE revision_id=? AND piece_key=? AND selected=1",
-    ).run(revisionId, key);
+      `UPDATE ${table} SET selected=0 WHERE revision_id=? AND ${column}=? AND selected=1`,
+    ).run(chosen.revisionId, chosen.place);
     const result = db
-      .prepare("UPDATE revision_pieces SET selected=1 WHERE id=? AND revision_id=? AND piece_key=?")
-      .run(recordId, revisionId, key);
-    if (Number(result.changes) !== 1) throw new Error("Published piece record was not found.");
+      .prepare(`UPDATE ${table} SET selected=1 WHERE id=? AND revision_id=? AND ${column}=?`)
+      .run(chosen.recordId, chosen.revisionId, chosen.place);
+    if (Number(result.changes) !== 1) throw new Error(`Published ${kind} record was not found.`);
   });
 }
 

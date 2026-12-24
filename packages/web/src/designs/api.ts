@@ -5,7 +5,7 @@ import type { DesignTemplate } from "@app/slices/designs/templates.js";
 import type { CostEstimate } from "@app/slices/estimate/index.js";
 import { queryOptions } from "@tanstack/react-query";
 import type { Api } from "@/api";
-import { errorOf, problemOf } from "@/http";
+import { errorOf, jsonRequest, problemOf } from "@/http";
 import { keys } from "@/queries";
 
 // Library → Designs over HTTP (`edge/http/designs.ts`, `design-templates.ts`). A refusal comes
@@ -43,11 +43,6 @@ export type DesignReply<T> =
 const designsRoot = (api: Api): string => `${api.origin}/api/designs`;
 const templatesRoot = (api: Api): string => `${api.origin}/api/design-templates`;
 const at = (id: string): string => encodeURIComponent(id);
-const json = (method: string, body: unknown): RequestInit => ({
-  method,
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify(body),
-});
 
 async function reply<T>(response: Response): Promise<DesignReply<T>> {
   if (response.ok)
@@ -138,7 +133,7 @@ export async function createDesign(
     readonly values?: Readonly<Record<string, string>>;
   },
 ): Promise<DesignReply<DesignView>> {
-  return reply(await api.fetch(designsRoot(api), json("POST", input)));
+  return reply(await api.fetch(designsRoot(api), jsonRequest("POST", input)));
 }
 
 export async function updateDesign(
@@ -152,7 +147,7 @@ export async function updateDesign(
     readonly values?: Readonly<Record<string, string>>;
   },
 ): Promise<DesignReply<DesignView>> {
-  return reply(await api.fetch(`${designsRoot(api)}/${at(id)}`, json("PUT", input)));
+  return reply(await api.fetch(`${designsRoot(api)}/${at(id)}`, jsonRequest("PUT", input)));
 }
 
 export async function deleteDesign(api: Api, id: string): Promise<DesignReply<null>> {
@@ -164,7 +159,7 @@ export async function quoteEdit(
   id: string,
   input: { readonly provider: string; readonly model: string },
 ): Promise<DesignReply<CostEstimate>> {
-  return reply(await api.fetch(`${designsRoot(api)}/${at(id)}/quote`, json("POST", input)));
+  return reply(await api.fetch(`${designsRoot(api)}/${at(id)}/quote`, jsonRequest("POST", input)));
 }
 
 export async function quoteArtwork(api: Api, id: string): Promise<DesignReply<CostEstimate>> {
@@ -184,7 +179,7 @@ export async function editPicture(
     readonly acknowledgedUnknown: boolean;
   },
 ): Promise<DesignReply<DesignView>> {
-  return reply(await api.fetch(`${designsRoot(api)}/${at(id)}/edit`, json("POST", input)));
+  return reply(await api.fetch(`${designsRoot(api)}/${at(id)}/edit`, jsonRequest("POST", input)));
 }
 
 export async function makeArtwork(
@@ -196,7 +191,9 @@ export async function makeArtwork(
     readonly acknowledgedUnknown: boolean;
   },
 ): Promise<DesignReply<DesignView>> {
-  return reply(await api.fetch(`${designsRoot(api)}/${at(id)}/artwork`, json("POST", input)));
+  return reply(
+    await api.fetch(`${designsRoot(api)}/${at(id)}/artwork`, jsonRequest("POST", input)),
+  );
 }
 
 // Try again asks the provider again, which is paid again: at the price the person was shown.
@@ -207,7 +204,10 @@ export async function retryStep(
   price: { readonly acknowledgedHigh: number; readonly acknowledgedUnknown: boolean },
 ): Promise<DesignReply<DesignView>> {
   return reply(
-    await api.fetch(`${designsRoot(api)}/${at(id)}/steps/${at(stepId)}/retry`, json("POST", price)),
+    await api.fetch(
+      `${designsRoot(api)}/${at(id)}/steps/${at(stepId)}/retry`,
+      jsonRequest("POST", price),
+    ),
   );
 }
 
@@ -216,7 +216,9 @@ export async function continueFrom(
   id: string,
   stepId: string,
 ): Promise<DesignReply<DesignView>> {
-  return reply(await api.fetch(`${designsRoot(api)}/${at(id)}/head`, json("PUT", { stepId })));
+  return reply(
+    await api.fetch(`${designsRoot(api)}/${at(id)}/head`, jsonRequest("PUT", { stepId })),
+  );
 }
 
 export function stepPictureUrl(api: Api, designId: string, stepId: string): string {
@@ -268,7 +270,7 @@ export async function createDesignTemplate(
     readonly document: DesignDocument;
   },
 ): Promise<DesignReply<DesignTemplate>> {
-  return reply(await api.fetch(templatesRoot(api), json("POST", input)));
+  return reply(await api.fetch(templatesRoot(api), jsonRequest("POST", input)));
 }
 
 export async function saveDesignTemplate(
@@ -288,7 +290,7 @@ export async function saveDesignTemplate(
     readonly sample: SampleView | { readonly refused: string } | null;
   }>
 > {
-  return reply(await api.fetch(`${templatesRoot(api)}/${at(id)}`, json("PUT", input)));
+  return reply(await api.fetch(`${templatesRoot(api)}/${at(id)}`, jsonRequest("PUT", input)));
 }
 
 export async function quoteTemplateSave(
@@ -297,7 +299,7 @@ export async function quoteTemplateSave(
   document: DesignDocument,
 ): Promise<DesignReply<SaveQuote>> {
   return reply(
-    await api.fetch(`${templatesRoot(api)}/${at(id)}/quote`, json("POST", { document })),
+    await api.fetch(`${templatesRoot(api)}/${at(id)}/quote`, jsonRequest("POST", { document })),
   );
 }
 
@@ -317,7 +319,9 @@ export async function markReady(
   id: string,
   version: number,
 ): Promise<DesignReply<DesignTemplate>> {
-  return reply(await api.fetch(`${templatesRoot(api)}/${at(id)}/ready`, json("POST", { version })));
+  return reply(
+    await api.fetch(`${templatesRoot(api)}/${at(id)}/ready`, jsonRequest("POST", { version })),
+  );
 }
 
 export async function makeSample(
@@ -330,7 +334,7 @@ export async function makeSample(
   return reply(
     await api.fetch(
       `${templatesRoot(api)}/${at(id)}/sample`,
-      json("POST", { version, acknowledgedHigh, acknowledgedUnknown }),
+      jsonRequest("POST", { version, acknowledgedHigh, acknowledgedUnknown }),
     ),
   );
 }
@@ -361,5 +365,5 @@ export async function makePiece(
     readonly acknowledgedUnknown: boolean;
   },
 ): Promise<DesignReply<DesignView>> {
-  return reply(await api.fetch(`${templatesRoot(api)}/${at(id)}/make`, json("POST", input)));
+  return reply(await api.fetch(`${templatesRoot(api)}/${at(id)}/make`, jsonRequest("POST", input)));
 }

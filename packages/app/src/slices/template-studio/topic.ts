@@ -1,14 +1,15 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { transact } from "../../kernel/db/tx.js";
+import { sha256 } from "../../kernel/hash.js";
+import { templateGone } from "../project-templates/gone.js";
 import { templateById } from "../project-templates/repo.js";
 import { readJsonSetting, writeSetting } from "../settings/repo.js";
-import { budgetWords } from "./budget.js";
+import { priceRefusal, unpricedSteps } from "./accept-price.js";
 import { enqueueJob, queuedJob, runningJob } from "./jobs.js";
 import type { SampleJobKind, TemplateSection } from "./model.js";
 import { quoteSample, type SampleQuote } from "./quote.js";
 import { sampleOf, sampleVersions, setSampleVersion, upsertSample } from "./repo.js";
-import { exceedsAcknowledged, type SaveDeps, type SaveResult } from "./save.js";
+import type { SaveDeps, SaveResult } from "./save.js";
 import { withDependents } from "./sections.js";
 import { defaultSampleTopic, templateSchedules } from "./service.js";
 
@@ -45,8 +46,6 @@ export interface TopicChange {
   readonly fullScript: boolean;
   readonly quote: SampleQuote;
 }
-
-const money = (value: number) => `$${value.toFixed(2)}`;
 
 // The topic a request names, with where it came from, or why there is none.
 export function topicOf(
@@ -89,8 +88,7 @@ async function change(
     return {
       ok: false,
       reason: "not-found",
-      message:
-        "This template no longer exists; it may have been deleted. Go to Templates to see your templates.",
+      message: templateGone,
     };
   const quoted = await quoteSample(deps, id, {
     topic: next.topic,
@@ -105,27 +103,14 @@ async function change(
   if (alreadyMade(deps, id, template.version, next)) return { ok: true, value };
   if (quote.problem !== null)
     return { ok: false, reason: "invalid-input", message: quote.problem, quote };
-  if (exceedsAcknowledged(quote.high, ack.acknowledgedHigh))
-    return {
-      ok: false,
-      reason: "cost-changed",
-      message: `This change now costs about ${money(quote.high)}, more than the ${money(ack.acknowledgedHigh)} you saw. Press it again to accept the new price.`,
-      quote,
-    };
-  if (quote.unknown > 0 && ack.acknowledgedUnknown !== true)
-    return {
-      ok: false,
-      reason: "cost-changed",
-      message: `${String(quote.unknown)} ${quote.unknown === 1 ? "step of this sample has" : "steps of this sample have"} no known price. Tick that you accept unknown costs, then press it again.`,
-      quote,
-    };
-  if (!quote.fits)
-    return {
-      ok: false,
-      reason: "over-budget",
-      message: `${budgetWords(quote.budget, quote, "This")}, or try again tomorrow.`,
-      quote,
-    };
+  const refused = priceRefusal(quote, ack, {
+    subject: "This change",
+    press: "it",
+    unknown: `${unpricedSteps(quote.unknown)} Tick that you accept unknown costs, then press it again.`,
+    spender: "This",
+    instead: ", or try again tomorrow",
+  });
+  if (refused !== undefined) return refused;
   const at = deps.clock.now().toISOString();
   transact(deps.db, () => {
     const record = sampleOf(deps.db, id);
@@ -201,7 +186,7 @@ export async function setSampleTopic(
       message: "Type a topic of 1 to 300 characters for the sample, then press Use topic.",
     };
   const { mutationId, ...ask } = parsed.data;
-  const hash = createHash("sha256").update(JSON.stringify(ask)).digest("hex");
+  const hash = sha256(JSON.stringify(ask));
   const key = `${topicMutationKey}${id}`;
   const last = readJsonSetting(deps.db, key, topicMutationSchema, null);
   if (mutationId !== undefined && last?.mutationId === mutationId) {

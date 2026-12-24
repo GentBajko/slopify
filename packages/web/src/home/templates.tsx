@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import { type ReactElement, useState } from "react";
 import { Button } from "@/components/kit/button";
 import { TextLink } from "@/components/kit/link";
@@ -5,17 +6,8 @@ import { SectionHead } from "@/components/kit/section-head";
 import { useToast } from "@/components/kit/toast";
 import { shortDate } from "@/lib/utils";
 import type { TemplateSummary } from "@/templates/api";
+import type { PlayHandoff } from "@/templates/play-handoff";
 import { useTemplateActions } from "@/templates/use-template-actions";
-
-// How Home hands a template to Create: the open draft is saved first, the template becomes a
-// fresh draft, and Create opens on it with the template picked. The router passes the Play
-// session's own hooks, as Templates does.
-export interface TemplateStart {
-  readonly onApplied: (draftId: string, isCurrent: () => boolean) => unknown | Promise<unknown>;
-  readonly beforeApply?: () => Promise<boolean>;
-  readonly getGeneration?: () => number;
-  readonly blocked: boolean;
-}
 
 const shownTemplates = 4;
 
@@ -27,7 +19,7 @@ export function StartFromTemplate({
 }: {
   // The channel's templates.
   readonly templates: readonly TemplateSummary[];
-  readonly start: TemplateStart;
+  readonly start: PlayHandoff;
 }): ReactElement | null {
   const notify = useToast();
   const [opening, setOpening] = useState<string | undefined>(undefined);
@@ -42,10 +34,7 @@ export function StartFromTemplate({
     try {
       await apply(template);
     } catch (error) {
-      notify(
-        `${template.name} didn't open in Create: ${error instanceof Error ? error.message : String(error)}`,
-        "error",
-      );
+      notify(`${template.name} didn't open in Create: ${errorText(error)}`, "error");
     } finally {
       setOpening(undefined);
     }

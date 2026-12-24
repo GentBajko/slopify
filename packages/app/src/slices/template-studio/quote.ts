@@ -2,9 +2,11 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Clock } from "../../kernel/clock.js";
 import { projectExists } from "../admission/repo.js";
 import { type CostRow, estimateRun } from "../estimate/index.js";
-import type { DraftReviewDeps, DraftView, ResolvedPlayRun } from "../play-drafts/model.js";
+import type { DraftReviewDeps, ResolvedPlayRun } from "../play-drafts/model.js";
 import { resolvePlayReview } from "../play-drafts/review.js";
 import type { PlayDraftDocument } from "../play-drafts/schema.js";
+import { unsavedDraft } from "../play-drafts/unsaved.js";
+import { templateGone } from "../project-templates/gone.js";
 import { withProviderDefaults } from "../project-templates/provider-defaults.js";
 import { templateById } from "../project-templates/repo.js";
 import { readProviderDefaults } from "../settings/first-run.js";
@@ -58,15 +60,9 @@ export async function resolveSampleRun(
   | { readonly ok: false; readonly problem: string }
 > {
   const document = withProviderDefaults(scoped, readProviderDefaults(review.db));
-  const at = review.clock.now().toISOString();
-  const view: DraftView = {
-    draft: { id: review.uuid(), version: 1, createdAt: at, updatedAt: at, document },
-    attachments: [],
-    review: null,
-    pendingStart: null,
-    start: null,
-  };
-  const resolved = await resolvePlayReview(review, view, { unsaved: true });
+  const resolved = await resolvePlayReview(review, unsavedDraft(review, document), {
+    unsaved: true,
+  });
   if (!resolved.ok)
     return {
       ok: false,
@@ -158,8 +154,7 @@ export async function quoteSample(
     return {
       ok: false,
       reason: "not-found",
-      message:
-        "This template no longer exists; it may have been deleted. Go to Templates to see your templates.",
+      message: templateGone,
     };
   const document = ask.document ?? template.document;
   const sample = sampleOf(deps.db, templateId);

@@ -8,7 +8,7 @@ import type {
 } from "@app/slices/assistant/model.js";
 import { queryOptions } from "@tanstack/react-query";
 import type { Api } from "@/api";
-import { read } from "@/http";
+import { jsonRequest, read } from "@/http";
 
 export interface AssistantSession {
   readonly id: string;
@@ -38,11 +38,7 @@ export function assistantQuery(api: Api) {
   });
 }
 
-const json = (body: unknown): RequestInit => ({
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify(body),
-});
+const json = (body: unknown): RequestInit => jsonRequest("POST", body);
 
 export async function newChat(api: Api): Promise<{ readonly session: AssistantSession }> {
   return read(await api.fetch(`${api.origin}/api/assistant/sessions`, { method: "POST" }));
@@ -91,10 +87,6 @@ export async function chooseCli(
   preference: AssistantCliPreference,
 ): Promise<{ readonly preference: AssistantCliPreference }> {
   return read(
-    await api.fetch(`${api.origin}/api/assistant/cli`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ preference }),
-    }),
+    await api.fetch(`${api.origin}/api/assistant/cli`, jsonRequest("PUT", { preference })),
   );
 }

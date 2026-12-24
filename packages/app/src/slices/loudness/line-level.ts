@@ -1,6 +1,7 @@
-import { runFfmpeg } from "../video/ffmpeg.js";
 import type { FfmpegRun } from "./loudnorm.js";
-import { volumeCommands } from "./volume-commands.js";
+import { type Frame, loudnessFrames, writeWithGains } from "./timed-gain.js";
+
+export { parseFrames } from "./timed-gain.js";
 
 // Level the volume, line by line, for a narration with several speakers. The pieces are levelled
 // before they are joined (`level-pieces.ts`), but a piece is one request to the voice provider,
@@ -31,11 +32,6 @@ export interface Line {
   readonly speaker: string;
   readonly start: number;
   readonly end: number;
-}
-
-export interface Frame {
-  readonly t: number;
-  readonly momentary: number;
 }
 
 // Consecutive words by one speaker, from the timed words, in `offset`'s time (the file's own).
@@ -88,14 +84,6 @@ export function lineGains(
   });
 }
 
-// ffmpeg's EBU R128 readings, ten a second, as its verbose log prints them.
-export function parseFrames(stderr: string): readonly Frame[] {
-  const frames: Frame[] = [];
-  for (const match of stderr.matchAll(/t:\s*([0-9.]+)\s+TARGET:[^\n]*?\sM:\s*(-?[0-9.]+)/g))
-    frames.push({ t: Number(match[1]), momentary: Number(match[2]) });
-  return frames;
-}
-
 // `input` levelled line by line into `output` (16-bit PCM WAV). `words` are timed on a timeline
 // where the file starts at `offset` seconds. False, with nothing written, when there is nothing
 // to level: no speakers in the words, or every line already within `withinLu`.
@@ -108,67 +96,8 @@ export async function levelLines(
 ): Promise<boolean> {
   const lines = linesOf(words, offset);
   if (new Set(lines.map((line) => line.speaker)).size < 2) return false;
-  let stderr = "";
-  await runFfmpeg({
-    bin: run.bin,
-    args: [
-      "-hide_banner",
-      "-nostdin",
-      "-v",
-      "verbose",
-      "-nostats",
-      "-i",
-      input,
-      "-af",
-      "ebur128",
-      "-f",
-      "null",
-      "-",
-    ],
-    signal: run.signal,
-    log: run.log,
-    onProgress: (): void => {},
-    onStderr: (text) => {
-      stderr += text;
-    },
-  });
-  const gains = lineGains(lines, parseFrames(stderr));
+  const gains = lineGains(lines, await loudnessFrames(run, input));
   if (gains.every((one) => one.gainDb === 0)) return false;
-  // The gain for each line, set at its start by a timed command to the volume filter.
-  const commands = volumeCommands(
-    gains
-      .map(
-        (one) =>
-          `${Math.max(0, one.at).toFixed(3)} volume@lines volume ${(10 ** (one.gainDb / 20)).toFixed(5)};`,
-      )
-      .join("\n"),
-  );
-  try {
-    await runFfmpeg({
-      bin: run.bin,
-      args: [
-        "-hide_banner",
-        "-nostdin",
-        "-loglevel",
-        "error",
-        "-nostats",
-        "-y",
-        "-i",
-        input,
-        "-af",
-        `asendcmd=f=${commands.filterPath},volume@lines=volume=1:precision=float:eval=frame`,
-        "-c:a",
-        "pcm_s16le",
-        "-f",
-        "wav",
-        output,
-      ],
-      signal: run.signal,
-      log: run.log,
-      onProgress: (): void => {},
-    });
-  } finally {
-    commands.dispose();
-  }
+  await writeWithGains(run, input, output, "lines", gains);
   return true;
 }

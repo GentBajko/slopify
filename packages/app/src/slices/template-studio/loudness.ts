@@ -1,7 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { sha256 } from "../../kernel/hash.js";
 import type { Log } from "../../kernel/log.js";
 import { levelFile } from "../loudness/loudnorm.js";
 import {
@@ -32,9 +33,7 @@ export function loudnessGoalOf(
 }
 
 export function loudnessHash(goal: LoudnessGoal): string {
-  return createHash("sha256")
-    .update(JSON.stringify({ version: 2, lufs: goal.lufs, truePeak: goal.truePeak }))
-    .digest("hex");
+  return sha256(JSON.stringify({ version: 2, lufs: goal.lufs, truePeak: goal.truePeak }));
 }
 
 // `after` is the levelled master's loudness: what the video's AAC carries. The MP3 played in

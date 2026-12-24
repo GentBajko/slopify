@@ -22,6 +22,7 @@ import { RetiredModelRow } from "@/components/retired-models";
 import { designTemplatesQuery } from "@/designs/api";
 import { DesignTemplateList } from "@/designs/designs-route";
 import { useDesignStarts } from "@/designs/start";
+import { saveFile } from "@/lib/save-file";
 import { sortLibrary, useLibrarySort } from "@/library/sort";
 import { SortMenu } from "@/library/sort-menu";
 import { onboardingKey, readFirstRun } from "@/onboarding/api";
@@ -257,12 +258,7 @@ function VideoTemplates({
   async function exportFile(template: TemplateSummary): Promise<void> {
     const reply = await downloadPack(api, template.id);
     if (!reply.ok) throw new Error(reply.message);
-    const url = URL.createObjectURL(reply.blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = reply.filename;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(reply.filename, reply.blob);
   }
   if (templates.error)
     return (

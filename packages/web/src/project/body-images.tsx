@@ -23,6 +23,7 @@ import { confirmationFor } from "./confirmations.js";
 import { groupImages } from "./image-groups.js";
 import { imageTitles } from "./image-titles.js";
 import { useOutdated, useOutputChange, useRegenerateAll } from "./output-change.js";
+import { OutputChangeDialog } from "./output-change-dialog.js";
 import { OutputFolder } from "./parts.js";
 import { useReadOnlySample } from "./read-only.js";
 import { useRegenerateByNumber } from "./regenerate-by-number.js";
@@ -434,16 +435,6 @@ function OutputLightboxActions({
 }): ReactElement {
   const media = useOutputMedia(output);
   const change = useOutputChange(output, actions, busy);
-  const copy =
-    change.asking === undefined
-      ? undefined
-      : confirmationFor({
-          kind: change.asking,
-          outputId: output.id,
-          now: change.now,
-          thumbnail,
-          price: change.price,
-        });
   return (
     <>
       {locked ? null : (
@@ -464,16 +455,11 @@ function OutputLightboxActions({
           Download<span className="sr-only"> {name}</span>
         </FileLink>
       )}
-      <ConfirmDialog
-        open={change.asking !== undefined}
-        tone="primary"
-        title={copy?.title ?? ""}
-        consequence={copy?.consequence ?? ""}
-        confirmLabel={copy?.verb ?? ""}
-        cancelLabel="Keep it"
+      <OutputChangeDialog
+        change={change}
+        outputId={output.id}
+        thumbnail={thumbnail}
         pending={actions.pending}
-        onConfirm={change.confirm}
-        onCancel={change.dismiss}
       />
     </>
   );
@@ -680,15 +666,6 @@ function ImageTile({
   const change = useOutputChange(image, actions, busy);
   const outdated = useOutdated(image);
   const flagged = review !== undefined && !review.passed && review.action === null;
-  const copy =
-    change.asking === undefined
-      ? undefined
-      : confirmationFor({
-          kind: change.asking,
-          outputId: image.id,
-          now: change.now,
-          price: change.price,
-        });
   return (
     <>
       <MediaFrame
@@ -744,17 +721,7 @@ function ImageTile({
           </>
         }
       />
-      <ConfirmDialog
-        open={change.asking !== undefined}
-        tone={change.asking === "delete-image" ? "destructive" : "primary"}
-        title={copy?.title ?? ""}
-        consequence={copy?.consequence ?? ""}
-        confirmLabel={change.asking === "delete-image" ? "Delete the image" : (copy?.verb ?? "")}
-        cancelLabel="Keep it"
-        pending={actions.pending}
-        onConfirm={change.confirm}
-        onCancel={change.dismiss}
-      />
+      <OutputChangeDialog change={change} outputId={image.id} pending={actions.pending} />
     </>
   );
 }

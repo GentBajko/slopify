@@ -1,4 +1,5 @@
 import type { StageKind } from "@app/kernel/pipeline.js";
+import { listOf } from "@app/kernel/words.js";
 import type { ProjectSummary, Stage } from "@app/slices/admission/model.js";
 import {
   heldStateWord,
@@ -296,7 +297,7 @@ export function nextActionFor(input: NextActionInput): NextAction | undefined {
         ? "Approving now puts it together before its day."
         : after.length === 0
           ? `Approving makes the ${lower(heldName)}. Nothing after it runs until you do.`
-          : `Approving makes the ${lower(heldName)}, then ${list(after.map((kind) => lower(plural(name(kind)))))}. Nothing after it runs until you do.`,
+          : `Approving makes the ${lower(heldName)}, then ${listOf(after.map((kind) => lower(plural(name(kind)))))}. Nothing after it runs until you do.`,
       action: { label: approveLabel(held, name), intent: { kind: "approve", gate: held } },
       section: prepared ? "video" : sectionForStage(before),
     };
@@ -475,11 +476,6 @@ function isAre(stageLabel: string): string {
   return /s$/i.test(stageLabel) ? "are" : "is";
 }
 
-function list(items: readonly string[]): string {
-  if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
-}
-
 // Outdated outputs, grouped the way a person names them, in the order the run makes them.
 // Only the first group is offered: making it again may make the next group outdated in turn,
 // and the next action then names that one.
@@ -612,6 +608,18 @@ export function outdatedGroupOf(role: OutputRole): string | undefined {
   return groups.find((group) => group.roles.includes(role))?.id;
 }
 
+// A group's outdated files, and how many of what it is named for they come to.
+function membersOf(
+  group: OutdatedGroup,
+  outdated: readonly OutdatedOutput[],
+): { readonly members: readonly OutdatedOutput[]; readonly count: number } {
+  const members = outdated.filter((output) => group.roles.includes(output.role));
+  return {
+    members,
+    count: Math.max(1, members.filter((output) => group.counted.includes(output.role)).length),
+  };
+}
+
 export function firstOutdated(outdated: readonly OutdatedOutput[]):
   | {
       readonly noun: string;
@@ -623,14 +631,13 @@ export function firstOutdated(outdated: readonly OutdatedOutput[]):
     }
   | undefined {
   for (const group of groups) {
-    const members = outdated.filter((output) => group.roles.includes(output.role));
+    const { members, count } = membersOf(group, outdated);
     if (members.length === 0) continue;
-    const counted = members.filter((output) => group.counted.includes(output.role)).length;
     return {
       noun: group.noun,
       plural: group.plural,
       singular: group.singular,
-      count: Math.max(1, counted),
+      count,
       workKeys: [...new Set(members.map((output) => output.workKey))],
       section: group.section,
     };
@@ -642,12 +649,8 @@ export function firstOutdated(outdated: readonly OutdatedOutput[]):
 // narration, 3 images and the video". Undefined when nothing is outdated.
 export function stillToMake(outdated: readonly OutdatedOutput[]): string | undefined {
   const named = groups.flatMap((group) => {
-    const members = outdated.filter((output) => group.roles.includes(output.role));
+    const { members, count } = membersOf(group, outdated);
     if (members.length === 0) return [];
-    const count = Math.max(
-      1,
-      members.filter((output) => group.counted.includes(output.role)).length,
-    );
     return [
       group.singular
         ? `the ${group.noun}`
@@ -656,7 +659,7 @@ export function stillToMake(outdated: readonly OutdatedOutput[]): string | undef
           : `${String(count)} ${group.plural}`,
     ];
   });
-  return named.length === 0 ? undefined : list(named);
+  return named.length === 0 ? undefined : listOf(named);
 }
 
 // "Make the outdated video again", "Make the 3 outdated images again": named for its result.
@@ -680,12 +683,8 @@ export function outdatedGroups(outdated: readonly OutdatedOutput[]): readonly {
   readonly count: number;
 }[] {
   return groups.flatMap((group) => {
-    const members = outdated.filter((output) => group.roles.includes(output.role));
+    const { members, count } = membersOf(group, outdated);
     if (members.length === 0) return [];
-    const count = Math.max(
-      1,
-      members.filter((output) => group.counted.includes(output.role)).length,
-    );
     return [
       {
         label: makeAgainLabel({ ...group, count }),

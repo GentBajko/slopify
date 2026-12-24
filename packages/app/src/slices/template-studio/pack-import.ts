@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { transact } from "../../kernel/db/tx.js";
+import { errorText } from "../../kernel/errors.js";
 import { detectSlots } from "../admission/substitute.js";
 import type { Entry } from "../library/model.js";
 import { nameMax } from "../library/model.js";
@@ -321,7 +322,7 @@ export function importPack(deps: TemplateDeps, bytes: Uint8Array): StudioResult<
   } catch (error) {
     rmSync(packSamplesDir(deps.paths, templateId), { recursive: true, force: true });
     deps.log.write("warn", "template-studio.pack", {
-      detail: `The samples of the imported pack ${templateId} weren't kept: ${error instanceof Error ? error.message : String(error)}`,
+      detail: `The samples of the imported pack ${templateId} weren't kept: ${errorText(error)}`,
     });
     return { ok: true, value: { ...made.value, samples: 0 } };
   }

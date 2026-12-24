@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, useEffect, useId, useRef, useState } from "react";
+import { type ReactElement, useEffect, useId, useRef } from "react";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/kit/button";
 import { HelpLine, Input, Select } from "@/components/kit/field";
 import { helpScope } from "@/components/kit/info-tip";
+import { useNameFilter } from "@/lib/use-name-filter";
 import { type FontSummary, fontsKey, fontUrl, listFonts, uploadFont } from "./api";
 import { usePreviewFont } from "./use-preview-font";
 
@@ -78,14 +79,11 @@ function FontPickerFields({
   const uploading = upload.pending;
   const listed = fonts.data?.fonts ?? [];
   const unknown = value !== "default" && !listed.some((font) => font.id === value);
-  // A computer can hold hundreds of system fonts; past a short list a filter box narrows the
-  // select to the names typed, keeping the picked font in it.
-  const [filter, setFilter] = useState("");
-  const words = filter.trim().toLowerCase();
-  const matches = (font: FontSummary): boolean =>
-    `${font.name} ${font.family} ${font.source}`.toLowerCase().includes(words);
-  const shown = words === "" ? listed : listed.filter((font) => font.id === value || matches(font));
-  const noMatch = words !== "" && !listed.some(matches);
+  const { filter, setFilter, shown, noMatch } = useNameFilter(
+    listed,
+    (font) => `${font.name} ${font.family} ${font.source}`,
+    (font) => font.id === value,
+  );
 
   return (
     <div className="flex flex-col gap-3">

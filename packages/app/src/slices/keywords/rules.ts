@@ -1,12 +1,12 @@
 // What the editor and Play say about the keywords in one body: a `Slopify_` name that is no
 // keyword, a keyword where it can't be filled, and an old name that still works. Browser-safe.
 
+import { listOf } from "../../kernel/words.js";
 import { detectSlots } from "../admission/substitute.js";
 import {
   isReserved,
   type KeywordPlace,
   type KeywordSpec,
-  listOf,
   placeLabels,
   reservedPrefix,
 } from "./model.js";

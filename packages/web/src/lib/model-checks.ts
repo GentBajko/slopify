@@ -2,7 +2,7 @@ import type { AutoMode, ModelKey } from "@app/slices/model-checks/model.js";
 import type { ChecksOverview } from "@app/slices/model-checks/service.js";
 import { queryOptions } from "@tanstack/react-query";
 import type { Api } from "@/api";
-import { read } from "@/http";
+import { jsonRequest, read } from "@/http";
 
 // What Check models would check and cost, as GET /providers/:id/models/check/estimate says.
 export interface CheckEstimate {
@@ -53,34 +53,26 @@ export async function startChecks(
   confirmedDollars: number | undefined,
 ): Promise<CheckEstimate> {
   return read<CheckEstimate>(
-    await api.fetch(checkPath(api, provider), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+    await api.fetch(
+      checkPath(api, provider),
+      jsonRequest("POST", {
         ...(models === undefined ? {} : { models }),
         ...(confirmedDollars === undefined ? {} : { confirmedDollars }),
       }),
-    }),
+    ),
   );
 }
 
 export async function dismissNotices(api: Api, keys: readonly ModelKey[]): Promise<void> {
-  const response = await api.fetch(`${api.origin}/api/model-checks/notices/dismiss`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ keys }),
-  });
+  const response = await api.fetch(
+    `${api.origin}/api/model-checks/notices/dismiss`,
+    jsonRequest("POST", { keys }),
+  );
   if (!response.ok) await read(response);
 }
 
 export async function setAutoChecks(api: Api, auto: AutoMode): Promise<void> {
-  await read(
-    await api.fetch(`${api.origin}/api/model-checks/auto`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ auto }),
-    }),
-  );
+  await read(await api.fetch(`${api.origin}/api/model-checks/auto`, jsonRequest("PUT", { auto })));
 }
 
 // Whether the person has to see the price before the checks go out.

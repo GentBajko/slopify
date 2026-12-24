@@ -18,6 +18,7 @@ import {
   switchRetired,
   upkeepKeys,
 } from "@/components/provider-upkeep-api";
+import { plural } from "@/lib/format";
 import { startedAt } from "@/lib/utils";
 import { keys } from "@/queries";
 import { schedulesKey } from "@/schedules/api";
@@ -74,7 +75,7 @@ export function RetiredModelsInUse(): ReactElement | null {
     onSuccess: async (result) => {
       notify(
         result.failed.length === 0
-          ? `Switched ${result.switched} ${result.switched === 1 ? "use" : "uses"}.`
+          ? `Switched ${plural(result.switched, "use")}.`
           : `Switched ${result.switched}; ${result.failed.length} could not be switched: ${result.failed[0]?.message ?? ""}`,
         result.failed.length === 0 ? "success" : "error",
       );

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Api } from "@/api";
-import { errorOf, problemOf, understood } from "@/http";
+import { readAs } from "@/http";
 
 export const agentConnectionQueryKey: readonly string[] = ["agent-connection"];
 
@@ -20,6 +20,5 @@ export type AgentConnection = z.infer<typeof connectionSchema>;
 
 export async function readAgentConnection(api: Api): Promise<AgentConnection> {
   const response = await api.fetch(`${api.origin}/api/settings/agents`);
-  if (!response.ok) throw errorOf(response, await problemOf(response));
-  return understood(connectionSchema, await response.json());
+  return readAs(connectionSchema, response);
 }

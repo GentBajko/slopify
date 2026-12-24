@@ -1,3 +1,4 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { PlayDraftDocument } from "@app/slices/play-drafts/model.js";
 import type { TemplateSection } from "@app/slices/template-studio/model.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +12,7 @@ import { MediaFrame, MediaGrid } from "@/components/kit/media";
 import { SectionHead } from "@/components/kit/section-head";
 import { Status, type Tone } from "@/components/kit/status";
 import { Switch } from "@/components/kit/switch";
-import { usd } from "@/lib/format";
+import { plural, usd } from "@/lib/format";
 import { ModelPicker, ProviderPicker } from "@/play/pickers";
 import { providersQuery } from "@/queries";
 import {
@@ -171,9 +172,7 @@ export function BakeoffResults({
       await client.invalidateQueries({ queryKey: templateStudioKey(templateId) });
       return true;
     } catch (error) {
-      setProblem(
-        `The bake-off wasn't discarded: ${error instanceof Error ? error.message : String(error)} Press Discard again.`,
-      );
+      setProblem(`The bake-off wasn't discarded: ${errorText(error)} Press Discard again.`);
       return false;
     } finally {
       setBusy(false);
@@ -386,9 +385,7 @@ function CompareDrawer({
       await client.invalidateQueries({ queryKey: templateStudioKey(templateId) });
       onClose();
     } catch (error) {
-      setProblem(
-        `Nothing was started: ${error instanceof Error ? error.message : String(error)} Press Compare again.`,
-      );
+      setProblem(`Nothing was started: ${errorText(error)} Press Compare again.`);
     } finally {
       setSending(false);
     }
@@ -460,7 +457,7 @@ function CompareDrawer({
         ) : null}
         {unknown > 0 ? (
           <Switch
-            label={`Accept ${String(unknown)} ${unknown === 1 ? "step" : "steps"} with no known price`}
+            label={`Accept ${plural(unknown, "step")} with no known price`}
             tip="template-studio.accept-unknown"
             tipLabel="Steps with no known price"
             checked={acceptUnknown}

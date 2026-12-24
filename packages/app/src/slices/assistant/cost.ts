@@ -1,13 +1,12 @@
 import { z } from "zod";
+import { dollars, plural } from "../../kernel/words.js";
 import type { CostEstimate } from "../estimate/index.js";
 
 // The cost sentence on an ask card, from the estimate the preview (Choose what to make again) or
 // Play's review already showed for this exact work.
 
-const money = (value: number): string => `$${value.toFixed(2)}`;
-
 function range(low: number, high: number): string {
-  return Math.abs(high - low) < 0.005 ? money(low) : `${money(low)}–${money(high)}`;
+  return Math.abs(high - low) < 0.005 ? dollars(low) : `${dollars(low)}–${dollars(high)}`;
 }
 
 export type PricedWork = Pick<CostEstimate, "low" | "high" | "unknown" | "apiLow">;
@@ -20,9 +19,7 @@ export function costSentence(estimates: readonly PricedWork[]): string {
   const priced = high > 0 ? `estimated at ${range(low, high)}` : onPlan ? "" : "estimated at $0.00";
   const plan = onPlan ? "part of it runs on your CLI plan's allowance" : "";
   const unpriced =
-    unknown === 0
-      ? ""
-      : `${String(unknown)} ${unknown === 1 ? "step has" : "steps have"} no price in the catalogue`;
+    unknown === 0 ? "" : `${plural(unknown, "step has", "steps have")} no price in the catalogue`;
   const parts = [priced, plan, unpriced].filter((part) => part !== "");
   return `This starts paid work${parts.length === 0 ? "" : `: ${parts.join("; ")}`}.`;
 }

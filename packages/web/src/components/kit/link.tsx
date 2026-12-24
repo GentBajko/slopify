@@ -53,28 +53,3 @@ export function FileLink({
 }): ReactElement {
   return <ButtonAnchor href={href} {...props} />;
 }
-
-// A file link that is only an icon, among icon buttons: named by `label`, which shows at once
-// on hover and focus as the kit's tooltip.
-export function IconFileLink({
-  href,
-  label,
-  tip,
-  ...props
-}: Omit<ComponentProps<"a">, "aria-label"> & {
-  readonly href: string;
-  readonly label: string;
-  // Shorter words for the tooltip than the label, when the label names its item.
-  readonly tip?: string;
-  readonly size?: ButtonSize;
-}): ReactElement {
-  return (
-    <ButtonAnchor
-      href={href}
-      variant="icon"
-      aria-label={label}
-      data-tip={tip ?? label}
-      {...props}
-    />
-  );
-}

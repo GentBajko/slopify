@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Button } from "@/components/kit/button";
+import { copyText } from "@/lib/clipboard";
 
 export function External({
   href,
@@ -32,14 +33,7 @@ export function Example({ text }: { readonly text: string }) {
       <Button
         onClick={() => {
           setFailed(false);
-          if (!navigator.clipboard) {
-            setFailed(true);
-            return;
-          }
-          void navigator.clipboard.writeText(text).then(
-            () => setCopied(true),
-            () => setFailed(true),
-          );
+          void copyText(text).then((done) => (done ? setCopied(true) : setFailed(true)));
         }}
       >
         {copied ? "Copied" : "Copy example"}

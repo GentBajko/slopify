@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import type { Catalogue } from "../../catalog/schema.js";
 import type { Clock } from "../../kernel/clock.js";
 import type { Ids } from "../../kernel/ids.js";
@@ -35,29 +35,7 @@ export function createUsageMeter(deps: MeterDeps): UsageMeter {
           `INSERT INTO provider_usage (id, project_id, stage, kind, provider, model, tokens_in, tokens_out, tokens_cached, characters, images, seconds, size, quality, wall_ms, on_plan, cost, api_model, api_cost, price_json, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(
-          usageId,
-          call.projectId,
-          call.stage,
-          call.kind,
-          call.provider,
-          call.model,
-          call.tokensIn ?? null,
-          call.tokensOut ?? null,
-          call.cachedTokens ?? null,
-          call.characters ?? null,
-          call.images ?? null,
-          call.seconds ?? null,
-          call.size ?? null,
-          call.quality ?? null,
-          Math.round(call.wallMs),
-          priced.onPlan ? 1 : 0,
-          priced.cost,
-          priced.apiModel,
-          priced.apiCost,
-          priced.price === null ? null : JSON.stringify(priced.price),
-          at,
-        );
+        .run(usageId, call.projectId, call.stage, ...usageValues(call, priced), at);
       // The reading names its call, so the Run cost tab knows when the call ran and its tokens.
       const account = planAccountOf(call.provider);
       if (account !== undefined && call.limits !== undefined)
@@ -98,23 +76,7 @@ export function createStandaloneMeter(deps: MeterDeps): StandaloneMeter {
           call.owner.id,
           channelOf(deps.db, call.owner),
           call.purpose,
-          call.kind,
-          call.provider,
-          call.model,
-          call.tokensIn ?? null,
-          call.tokensOut ?? null,
-          call.cachedTokens ?? null,
-          call.characters ?? null,
-          call.images ?? null,
-          call.seconds ?? null,
-          call.size ?? null,
-          call.quality ?? null,
-          Math.round(call.wallMs),
-          priced.onPlan ? 1 : 0,
-          priced.cost,
-          priced.apiModel,
-          priced.apiCost,
-          priced.price === null ? null : JSON.stringify(priced.price),
+          ...usageValues(call, priced),
           reading?.account ?? null,
           reading?.json ?? null,
           deps.clock.now().toISOString(),
@@ -133,4 +95,30 @@ function channelOf(db: DatabaseSync, owner: StandaloneOwner): string {
     return resolveChannelId(db, row === undefined ? undefined : String(row.channel_id));
   }
   return resolveChannelId(db, owner.id);
+}
+
+// The columns both usage tables share, from `kind` to `price_json`, in their order.
+function usageValues(
+  call: Omit<MeteredCall, "projectId" | "stage">,
+  priced: ReturnType<typeof priceCall>,
+): SQLInputValue[] {
+  return [
+    call.kind,
+    call.provider,
+    call.model,
+    call.tokensIn ?? null,
+    call.tokensOut ?? null,
+    call.cachedTokens ?? null,
+    call.characters ?? null,
+    call.images ?? null,
+    call.seconds ?? null,
+    call.size ?? null,
+    call.quality ?? null,
+    Math.round(call.wallMs),
+    priced.onPlan ? 1 : 0,
+    priced.cost,
+    priced.apiModel,
+    priced.apiCost,
+    priced.price === null ? null : JSON.stringify(priced.price),
+  ];
 }

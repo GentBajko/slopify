@@ -4,6 +4,7 @@ import { Button } from "@/components/kit/button";
 import { Dialog } from "@/components/kit/dialog";
 import { Textarea } from "@/components/kit/field";
 import { helpScope, InfoTip } from "@/components/kit/info-tip";
+import { plural } from "@/lib/format";
 
 export interface ParsedAliases {
   readonly aliases: readonly NarrationAlias[];
@@ -70,9 +71,7 @@ export function PasteAliasesDialog({
               close();
             }}
           >
-            {count === 0
-              ? "Add aliases"
-              : `Add ${String(count)} ${count === 1 ? "alias" : "aliases"}`}
+            {count === 0 ? "Add aliases" : `Add ${plural(count, "alias", "aliases")}`}
           </Button>
         </>
       }

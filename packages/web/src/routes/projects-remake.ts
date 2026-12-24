@@ -1,10 +1,11 @@
+import { errorText } from "@app/kernel/errors.js";
 import type { ProjectListing } from "@app/slices/admission/model.js";
 import type { RebuildPreview } from "@app/slices/rebuild/model.js";
 import { previewBlocker, remakeBlocker, remakeTotal } from "@app/slices/rebuild/remake-outdated.js";
 import type { Api } from "@/api";
 import { usd } from "@/lib/format";
 import { startsWithoutReview } from "@/project/rebuild-consent";
-import { named } from "@/project/rebuild-scope";
+import { named, workOf } from "@/project/rebuild-scope";
 import { workLabels } from "@/project/rebuild-work-names";
 import {
   prepareRevision,
@@ -40,10 +41,6 @@ export interface RemakeFailure {
   readonly reason: string;
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function planOne(
   api: Api,
   project: ProjectListing,
@@ -67,7 +64,7 @@ async function planOne(
   } catch (error) {
     return {
       project,
-      reason: `It couldn't be checked: ${message(error)} Tick it and press Make outdated parts again.`,
+      reason: `It couldn't be checked: ${errorText(error)} Tick it and press Make outdated parts again.`,
     };
   }
 }
@@ -124,7 +121,7 @@ export async function startRemakes(
               : `${answer.message}`,
         });
     } catch (error) {
-      failed.push({ plan, reason: `${message(error)} Press Try again.` });
+      failed.push({ plan, reason: `${errorText(error)} Press Try again.` });
     }
   }
   return { started, failed };
@@ -133,8 +130,7 @@ export async function startRemakes(
 // "Made again: 12 narration parts, Video export." and "Then rebuilt on this computer, free: …".
 export function scopeLines(preview: RebuildPreview): readonly string[] {
   const label = workLabels(preview);
-  const of = (disposition: RebuildPreview["work"][number]["disposition"]) =>
-    preview.work.filter((work) => work.disposition === disposition).map((work) => work.key);
+  const of = workOf(preview);
   const made = [...of("generate"), ...of("review")];
   const local = of("local");
   return [

@@ -8,9 +8,6 @@ export const defaultImageModel = { provider: "fal", model: "fal-ai/flux-2" } as 
 
 // The formats a PDF is offered for; the rest download as pictures only.
 export const pdfFormats: readonly DesignFormat[] = ["a4", "a3", "flyer", "brochure"];
-export const pictureFormats: readonly DesignFormat[] = designFormats.filter(
-  (format) => format !== "brochure",
-);
 
 export function blankDocument(
   source: "generate" | "picture",

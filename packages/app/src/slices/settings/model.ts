@@ -249,3 +249,7 @@ export const defaultSettings: AppSettings = {
   renderPriority: "background",
   videoRenderConcurrency: 1,
 };
+
+export function isProviderId(id: string): id is ProviderId {
+  return (providerIds as readonly string[]).includes(id);
+}

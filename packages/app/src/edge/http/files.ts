@@ -5,6 +5,7 @@ import type { DownloadDeps } from "../../slices/storage/downloads.js";
 import { findDownload, imagesZip } from "../../slices/storage/downloads.js";
 import type { AppDeps } from "./app.js";
 import { fileResponse } from "./byte-range.js";
+import { projectGone } from "./gone.js";
 import { projectIdParam } from "./ids.js";
 import { previewAnswer } from "./preview.js";
 import { onInvalid, problem } from "./problem.js";
@@ -91,7 +92,7 @@ function missing(
   reason: "unknown-project" | "unknown-asset" | "missing-file" | "no-images",
 ): Response {
   const details: Readonly<Record<typeof reason, string>> = {
-    "unknown-project": "This project no longer exists. Go back to Projects to pick another.",
+    "unknown-project": projectGone,
     "unknown-asset":
       "This project has no file by that name. Reload the page to see its current files.",
     "missing-file":

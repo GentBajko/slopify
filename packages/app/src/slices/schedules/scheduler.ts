@@ -1,4 +1,5 @@
 import { transact } from "../../kernel/db/tx.js";
+import { plural } from "../../kernel/words.js";
 import { reviewDraft } from "../play-drafts/review.js";
 import { createDraft } from "../play-drafts/service.js";
 import { startPlayDraft } from "../play-drafts/start.js";
@@ -184,7 +185,7 @@ function claim(
 function noTopicReason(schedule: ScheduleSummary): string {
   const { held, error } = schedule.topics;
   if (held > 0)
-    return `Skipped because no topic was approved: ${String(held)} ${held === 1 ? "topic is" : "topics are"} waiting for you. Approve them under Schedules → ${schedule.name} → Topics waiting.`;
+    return `Skipped because no topic was approved: ${plural(held, "topic is", "topics are")} waiting for you. Approve them under Schedules → ${schedule.name} → Topics waiting.`;
   if (error !== null) return `Skipped because the topic queue was empty. ${error}`;
   return "Skipped because the topic queue was empty and new topics were still being generated. The next run uses the first one.";
 }

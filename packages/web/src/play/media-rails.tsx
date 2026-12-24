@@ -3,6 +3,7 @@ import { systemVoiceProvider } from "@app/slices/settings/model.js";
 import { type ComponentProps, type ReactNode, useEffect } from "react";
 import type { CastMember } from "@/channels/api";
 import { Fold } from "@/components/kit/fold";
+import { plural } from "@/lib/format";
 import { ChunkingControl, chunkingWords } from "@/play/chunking";
 import { ImagePrompts } from "@/play/image-prompts";
 import { FilePick } from "@/play/provided";
@@ -176,7 +177,7 @@ export function AudioRail({
             state={
               form.voices === undefined
                 ? "One voice"
-                : `${voiceFormatLabel(form.voices.format)}, ${String(form.voices.speakers.length)} ${form.voices.speakers.length === 1 ? "speaker" : "speakers"}`
+                : `${voiceFormatLabel(form.voices.format)}, ${plural(form.voices.speakers.length, "speaker")}`
             }
           >
             <div className="pt-2 pb-3">

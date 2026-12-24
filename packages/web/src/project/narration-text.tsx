@@ -2,6 +2,7 @@ import type { Output } from "@app/slices/storage/model.js";
 import { SearchIcon } from "lucide-react";
 import { type ReactElement, useId, useMemo, useState } from "react";
 import { ReadingView } from "@/components/kit/reading-view";
+import { plural } from "@/lib/format";
 import { LineFix } from "./narration-fix.js";
 import { useOutputText } from "./parts.js";
 import type { NarrationFix, NarrationTiming } from "./review-narration.js";
@@ -101,7 +102,7 @@ export function NarrationText({
                 ? "Press a line to play from there."
                 : hits === 0
                   ? "No line has it"
-                  : `${String(hits)} ${hits === 1 ? "line has it" : "lines have it"} · Enter shows the next`}
+                  : `${plural(hits, "line has it", "lines have it")} · Enter shows the next`}
             </span>
           </div>
           <Transcript
