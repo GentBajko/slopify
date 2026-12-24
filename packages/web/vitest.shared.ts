@@ -10,7 +10,7 @@ export const project = {
   root: directory,
   environment: "happy-dom",
   include,
-  setupFiles: [join(directory, "vitest.setup.ts")],
+  setupFiles: [join(directory, "../../vitest.fresh.ts"), join(directory, "vitest.setup.ts")],
   passWithNoTests: true,
 };
 export const mocked = mockedTests(directory, include);

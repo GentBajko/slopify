@@ -1,8 +1,8 @@
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The test files of a package that replace a module (`vi.mock`). The others share the modules
-// a worker has already loaded, which replacing one would change for them.
+// The test files of a package that replace a module (`vi.mock`). The others share a
+// process, where a replaced module would reach the files after it.
 export function mockedTests(directory: string, include: readonly string[]): string[] {
   return globSync(include, { cwd: directory })
     .filter((file) =>
