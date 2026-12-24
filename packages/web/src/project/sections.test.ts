@@ -1,21 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { body, output, stage } from "@/routes/project-fixtures";
-import { revisionView } from "./revision-fixture";
-import {
-  sectionLead,
-  sectionName,
-  sectionOf,
-  sectionSummary,
-  sectionsOf,
-  shownStage,
-} from "./sections";
-
-const config = revisionView().revision.config;
-const project = {
-  ...body({ status: "running", stages: [], outputs: [] }).project,
-  format: "16:9" as const,
-  config,
-};
+import { stage } from "@/routes/project-fixtures";
+import { sectionLead, sectionOf, sectionsOf, shownStage } from "./sections";
 
 describe("the project page's sections", () => {
   it("files research under Article and the thumbnail under Images", () => {
@@ -65,34 +50,5 @@ describe("the project page's sections", () => {
       companion: stage("thumbnail", "done"),
     };
     expect(sectionLead(section)).toBe("thumbnail");
-    expect(sectionName(section, config)).toBe("Thumbnail");
-    expect(sectionSummary(section, [output("thumbnail", "thumbnail")], project)).toBe(
-      "1 thumbnail",
-    );
-    expect(sectionName({ kind: "images", stage: stage("images", "skipped") }, config)).toBe(
-      "Images",
-    );
-  });
-
-  it("says which stage a borrowed summary is about", () => {
-    expect(
-      sectionSummary(
-        {
-          kind: "article",
-          stage: stage("article", "pending"),
-          companion: stage("research", "running"),
-        },
-        [],
-        project,
-      ),
-    ).toBe("Research: chapter 1 of 4");
-    expect(
-      sectionSummary(
-        { kind: "article", stage: stage("article", "done"), companion: stage("research", "done") },
-        [],
-        project,
-      ),
-      // Done says the article is written; a finished section borrows nothing to add to it.
-    ).toBe("");
   });
 });

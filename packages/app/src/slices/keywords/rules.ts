@@ -10,7 +10,7 @@ import {
   placeLabels,
   reservedPrefix,
 } from "./model.js";
-import { keywordOf, keywordSpecs, legacyNames } from "./specs.js";
+import { keywordOf, keywordSpecs } from "./specs.js";
 
 export const keywordProblemKinds = ["unknown", "wrong-place", "legacy"] as const;
 export type KeywordProblemKind = (typeof keywordProblemKinds)[number];
@@ -100,16 +100,6 @@ function placeName(place: KeywordPlace): string {
   return place === "intro" || place === "outro"
     ? `${article} ${label} entry`
     : `${article} ${label} prompt`;
-}
-
-// The old names a body uses, in first-appearance order.
-export function usesLegacy(body: string): readonly string[] {
-  const found: string[] = [];
-  for (const match of body.matchAll(slot)) {
-    const name = (match[1] ?? "").trim();
-    if (legacyNames.includes(name) && !found.includes(name)) found.push(name);
-  }
-  return found;
 }
 
 // The body with one old name written as its new one. Appearance means the same under both

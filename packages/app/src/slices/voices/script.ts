@@ -136,19 +136,6 @@ function clean(text: string): string {
     .trim();
 }
 
-// The script as plain text for the reading view and the Script download: the same format,
-// normalised, so it parses back to itself.
-export function formatScript(script: Script, speakers: readonly NamedSpeaker[]): string {
-  const names = new Map(speakers.map((speaker) => [speaker.id, speaker.name.trim()]));
-  const lines: string[] = [];
-  for (const turn of script.turns) {
-    const section = script.sections.find((one) => one.firstTurn === turn.index);
-    if (section !== undefined) lines.push(`# ${section.title}`, "");
-    lines.push(`${names.get(turn.speaker) ?? turn.speaker}: ${turn.text}`, "");
-  }
-  return `${lines.join("\n").trim()}\n`;
-}
-
 const formatGuidance: Readonly<Record<VoiceFormat, string>> = {
   audiobook:
     "An audiobook: the narrator reads the prose; characters speak only their own quoted dialogue.",

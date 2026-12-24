@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Speaker } from "./model.js";
-import { formatScript, parseScript, scriptMessages } from "./script.js";
+import { parseScript, scriptMessages } from "./script.js";
 
 const speakers: Speaker[] = [
   { id: "host-1", name: "Alex", role: "host", voice: { provider: "p", model: "m", voice: "a" } },
@@ -87,14 +87,6 @@ describe("parseScript", () => {
       reason:
         "The script has no spoken turns. Write each turn as a speaker's name, a colon and their words (Alex, Sam Lee).",
     });
-  });
-
-  it("formats a script so it parses back to itself", () => {
-    const parsed = parseScript("# One\n\nAlex: Hi.\n\nSam Lee: Hello.", speakers);
-    if (!parsed.ok) throw new Error(parsed.reason);
-    const text = formatScript(parsed.script, speakers);
-    expect(text).toBe("# One\n\nAlex: Hi.\n\nSam Lee: Hello.\n");
-    expect(parseScript(text, speakers)).toEqual(parsed);
   });
 });
 

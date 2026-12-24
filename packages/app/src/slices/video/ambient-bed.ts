@@ -107,19 +107,6 @@ function halfSteps(value: number, max: number): boolean {
   return Number.isInteger(value * 2) && value >= 0 && value <= max;
 }
 
-// How much longer the video runs with the bed: the tail plays over the silence already after
-// the narration (`edgeSilenceSeconds`) and only the rest is added.
-export function ambientTailExtension(
-  config: {
-    readonly sources: { readonly video: string; readonly audio: string };
-    readonly ambientBed?: AmbientBedSettings | undefined;
-  },
-  edgeSilenceSeconds: number,
-): number {
-  if (!usesAmbientBed(config) || config.ambientBed === undefined) return 0;
-  return Math.max(0, config.ambientBed.tailSeconds - edgeSilenceSeconds);
-}
-
 // Play's form keeps the numbers as typed, like every other number on it; "none" is a setup
 // that asks for no bed even when its channel has one.
 export interface AmbientBedForm {

@@ -7,8 +7,7 @@ import {
 import { type RecoveryResult, recoveryResultSchema } from "@app/slices/rebuild/recovery-model.js";
 import type { SubtitleConfig } from "@app/slices/subtitles/model.js";
 import type { Api, ProjectBody } from "@/api";
-import { fileUrl } from "@/api";
-import { errorOf, jsonRequest, problemOf, readText, unrecognised } from "@/http";
+import { errorOf, jsonRequest, problemOf, unrecognised } from "@/http";
 
 // Control responses may be replayed receipts for an older revision. Callers refetch
 // the current project instead of publishing these projections into the current cache.
@@ -159,12 +158,6 @@ export async function regenerateImage(
       param: { id: projectId, outputId },
     }),
   );
-}
-
-// The research notes, the article, the sources and glossary, and each stage's
-// instructions. They are files, so they come from `/files/...` rather than the API.
-export async function readOutputText(api: Api, projectId: string, asset: string): Promise<string> {
-  return readText(await api.fetch(fileUrl(api, projectId, asset)));
 }
 
 async function acted(response: Response): Promise<ActionResult> {

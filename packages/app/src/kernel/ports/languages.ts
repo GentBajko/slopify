@@ -165,20 +165,3 @@ export function languageLetters(code: string | undefined): readonly number[] {
   const letters = `${info.script === "latin" ? "abcdefghijklmnopqrstuvwxyz" : ""}${extraLetters[info.code] ?? ""}`;
   return [...new Set(Array.from(letters, (letter) => letter.codePointAt(0) ?? 0))];
 }
-
-// Whether a codepoint belongs to a writing system; used to decide whether a caption font
-// covers the project's letters without reading the font for every character.
-export function writingSystemOf(codepoint: number): WritingSystem | undefined {
-  const inRange = (from: number, to: number): boolean => codepoint >= from && codepoint <= to;
-  if (inRange(0x41, 0x5a) || inRange(0x61, 0x7a) || inRange(0xc0, 0x24f) || inRange(0x1e00, 0x1eff))
-    return "latin";
-  if (inRange(0x370, 0x3ff) || inRange(0x1f00, 0x1fff)) return "greek";
-  if (inRange(0x400, 0x52f)) return "cyrillic";
-  if (inRange(0x590, 0x5ff)) return "hebrew";
-  if (inRange(0x600, 0x6ff) || inRange(0x750, 0x77f) || inRange(0xfb50, 0xfdff)) return "arabic";
-  if (inRange(0x900, 0x97f)) return "devanagari";
-  if (inRange(0xe00, 0xe7f)) return "thai";
-  if (inRange(0x1100, 0x11ff) || inRange(0xac00, 0xd7af)) return "hangul";
-  if (inRange(0x3040, 0x30ff) || inRange(0x3400, 0x4dbf) || inRange(0x4e00, 0x9fff)) return "cjk";
-  return undefined;
-}

@@ -4,7 +4,6 @@ import {
   languageInstruction,
   withLanguage,
   wordTimingUnavailable,
-  writingSystemOf,
 } from "./languages.js";
 
 describe("project languages", () => {
@@ -44,12 +43,5 @@ describe("project languages", () => {
     expect(wordTimingUnavailable("en")).toBeUndefined();
     expect(wordTimingUnavailable("es")).toBeUndefined();
     expect(wordTimingUnavailable("ja")).toMatch(/Japanese.*sentence by sentence/);
-  });
-
-  it("knows the writing system of a letter", () => {
-    expect(writingSystemOf("ñ".codePointAt(0) ?? 0)).toBe("latin");
-    expect(writingSystemOf("Ж".codePointAt(0) ?? 0)).toBe("cyrillic");
-    expect(writingSystemOf("字".codePointAt(0) ?? 0)).toBe("cjk");
-    expect(writingSystemOf("!".codePointAt(0) ?? 0)).toBeUndefined();
   });
 });

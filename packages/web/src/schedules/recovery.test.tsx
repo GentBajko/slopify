@@ -43,32 +43,6 @@ const summary = {
   deletedAt: null,
 };
 
-it("shows schedules and sends a pause action with the current version", async () => {
-  let pauseRequest: Request | undefined;
-  const pause = vi.fn((request: Request) => {
-    pauseRequest = request;
-    return jsonAnswer({ ...summary, status: "paused", version: 2 })(request);
-  });
-  const user = userEvent.setup();
-  renderRouted(
-    <SchedulesView />,
-    testDeps({
-      "GET /api/schedules": jsonAnswer({ schedules: [summary] }),
-      "GET /api/project-templates": jsonAnswer({
-        templates: [{ id: templateId, name: "Stories", version: 1, updatedAt: summary.updatedAt }],
-      }),
-      "POST /api/schedules/22222222-2222-4222-8222-222222222222/pause": pause,
-    }),
-  );
-  await screen.findByRole("button", { name: "Morning stories" });
-  expect(screen.getByText(/Daily at 09:00/)).toBeTruthy();
-  await choose(user, "Pause");
-  await waitFor(() => expect(pause).toHaveBeenCalledOnce());
-  if (pauseRequest === undefined) throw new Error("pause request was not captured");
-  expect(pauseRequest.method).toBe("POST");
-  expect(JSON.parse(await pauseRequest.text())).toEqual({ baseVersion: 1 });
-});
-
 it("does not submit a second independently identified schedule while first is pending", async () => {
   const bodies: { id: string }[] = [];
   const user = userEvent.setup();

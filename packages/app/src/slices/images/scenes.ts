@@ -20,11 +20,6 @@ export function usesScene(body: string | null | undefined): boolean {
   return body != null && detectSlots(body).names.some((name) => sceneNames.includes(name));
 }
 
-// The old name, which follows Images → Scenes from the article as it always did.
-export function usesLegacyScene(body: string | null | undefined): boolean {
-  return body != null && detectSlots(body).names.includes(sceneKeyword);
-}
-
 // `{{Slopify_Scene}}`, `{{Slopify_Setting}}` or `{{Slopify_Mood}}`: the picture gets its scene.
 export function usesSlopifyScene(body: string | null | undefined): boolean {
   return (

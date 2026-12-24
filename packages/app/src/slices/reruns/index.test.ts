@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -16,7 +16,7 @@ import type { StageSource } from "../admission/model.js";
 import { stagesOf } from "../admission/repo.js";
 import { outputsOf } from "../storage/repo.js";
 import type { RerunDeps } from "./index.js";
-import { deleteImage, editArticle, regenerateImage, rerunStage, retryStage } from "./index.js";
+import { deleteImage, regenerateImage, rerunStage, retryStage } from "./index.js";
 
 // The re-run shell: which rows and which files each action leaves behind. The rule
 // that decides *which* stages it touches is `cascade.test.ts`'s and is not repeated here.
@@ -155,7 +155,6 @@ describe("the precondition every action shares", () => {
     const h = finished({ states: { video: "running" } });
 
     expect(rerunStage(h.deps, projectId, "audio")).toEqual({ ok: false, reason: "running" });
-    expect(editArticle(h.deps, projectId, "new")).toEqual({ ok: false, reason: "running" });
     expect(deleteImage(h.deps, projectId, "o-image-1")).toEqual({ ok: false, reason: "running" });
     expect(regenerateImage(h.deps, projectId, "o-image-1")).toEqual({
       ok: false,
@@ -258,72 +257,6 @@ describe("retrying a stage", () => {
       ok: false,
       reason: "not-retryable",
     });
-  });
-});
-
-describe("editing the article", () => {
-  // The inline editor replaces the stored markdown; the plain-text narration source and
-  // the sources and glossary files are rebuilt.
-  it("replaces the article and its derived files and redoes the audio and the video", () => {
-    const h = finished();
-
-    const result = editArticle(
-      h.deps,
-      projectId,
-      "# Knots\n\nRope holds.\n\n## Sources Consulted\n\nA book\n",
-    );
-
-    expect(result).toEqual({ ok: true, redone: ["audio", "video"] });
-    expect(readFileSync(join(h.dir, "article.md"), "utf8")).toContain("Rope holds.");
-    expect(readFileSync(join(h.dir, "article.txt"), "utf8")).toBe("Knots\n\nRope holds.\n");
-    expect(readFileSync(join(h.dir, "sources.txt"), "utf8")).toContain("A book");
-    expect(states(h)).toMatchObject({ article: "done", audio: "pending", video: "pending" });
-    // One output per stage. The four rows are replaced, not doubled.
-    expect(paths(h).filter((path) => path === "article.md")).toEqual(["article.md"]);
-    // Prompt-based images are untouched.
-    expect(paths(h)).toContain("images/002.png");
-    expect(existsSync(join(h.dir, "images", "002.png"))).toBe(true);
-    // The record of what was actually sent to the model is not an edit's to remove.
-    expect(paths(h)).toContain("instructions-article.txt");
-  });
-
-  // No such heading means no file, not an empty one - so a heading the edit removed
-  // leaves neither a row nor a file behind.
-  it("removes the sources file when the new article has no end matter", () => {
-    const h = finished();
-
-    editArticle(h.deps, projectId, "# Knots\n\nRope holds.\n");
-
-    expect(paths(h)).not.toContain("sources.txt");
-    expect(existsSync(join(h.dir, "sources.txt"))).toBe(false);
-  });
-
-  it("redoes an LLM-written thumbnail and its written prompt", () => {
-    const h = finished({ thumbnailSource: "prompt_by_llm" });
-    piece(h, "s-thumbnail", "prompt_written", 1, { prompt: "a rope", sent: "asked" });
-
-    expect(editArticle(h.deps, projectId, "# Knots\n\nRope holds.\n")).toEqual({
-      ok: true,
-      redone: ["audio", "thumbnail", "video"],
-    });
-    expect(allPiecesOf(h.db, "s-thumbnail")).toEqual([]);
-    expect(existsSync(join(h.dir, "thumbnail.png"))).toBe(false);
-  });
-
-  it("refuses an empty article", () => {
-    const h = finished();
-
-    expect(editArticle(h.deps, projectId, "   \n ")).toEqual({
-      ok: false,
-      reason: "empty-article",
-    });
-    expect(readFileSync(join(h.dir, "article.md"), "utf8")).toBe("article_md bytes");
-  });
-
-  it("refuses when the article stage has not produced one yet", () => {
-    const h = finished({ states: { article: "failed" } });
-
-    expect(editArticle(h.deps, projectId, "# Knots")).toEqual({ ok: false, reason: "no-article" });
   });
 });
 

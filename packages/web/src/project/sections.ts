@@ -1,8 +1,6 @@
 import type { StageKind } from "@app/kernel/pipeline.js";
-import type { ProjectSummary, RunConfig, Stage } from "@app/slices/admission/model.js";
+import type { RunConfig, Stage } from "@app/slices/admission/model.js";
 import type { Output } from "@app/slices/storage/model.js";
-import { stageWords } from "@/lib/stage-words";
-import { stageName, summaryOf } from "./summary.js";
 
 // The page shows five sections for the run's seven stages. Research only feeds the article and
 // the thumbnail is one more picture, so neither earns a section of its own: research is a tab on
@@ -66,24 +64,6 @@ export function sectionLead(section: Section): StageKind {
   return section.stage.state === "skipped" && section.companion !== undefined
     ? section.companion.kind
     : section.kind;
-}
-
-export function sectionName(section: Section, config: RunConfig): string {
-  const lead = sectionLead(section);
-  return lead === section.kind ? stageName(section.kind, config) : stageWords[lead];
-}
-
-export function sectionSummary(
-  section: Section,
-  outputs: readonly Output[],
-  project: ProjectSummary,
-  resumable = false,
-): string {
-  const shown = shownStage(section);
-  const summary = summaryOf(shown, outputs, project, resumable);
-  return shown === section.companion && section.stage.state !== "skipped"
-    ? `${stageWords[shown.kind]}: ${summary}`
-    : summary;
 }
 
 // Whether the project makes a video for YouTube: it writes the YouTube description, makes

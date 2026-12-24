@@ -6,12 +6,11 @@ import { toAdmissionDraft } from "../play-drafts/convert.js";
 import { draftFixture } from "../play-drafts/draft.fake.js";
 import type { DraftAttachment } from "../play-drafts/model.js";
 import type { StagedFile } from "../storage/model.js";
-import { ambientBedProblems, ambientTailExtension } from "./ambient-bed.js";
+import { ambientBedProblems } from "./ambient-bed.js";
 import { joinArgs } from "./ffmpeg.js";
 import { type PlanInput, planRender, withTail } from "./plan.js";
 
 const rain = { source: "rain", levelDb: -18, fadeInSeconds: 3, tailSeconds: 6 } as const;
-const narrated = { sources: { video: "generate", audio: "generate" } } as const;
 
 function plan(over: Partial<PlanInput> = {}) {
   return planRender({
@@ -42,15 +41,6 @@ describe("ambient bed settings", () => {
     });
     expect(refused.map((problem) => problem.field)).toEqual(["level", "fadeIn", "tail"]);
     expect(refused[0]?.message).toMatch(/between -40 and -6 dB/);
-  });
-
-  it("lengthen the video only by the tail beyond the silence already there", () => {
-    expect(ambientTailExtension({ ...narrated, ambientBed: rain }, 2)).toBe(4);
-    expect(ambientTailExtension({ ...narrated, ambientBed: rain }, 8)).toBe(0);
-    expect(ambientTailExtension(narrated, 2)).toBe(0);
-    expect(
-      ambientTailExtension({ sources: { video: "off", audio: "generate" }, ambientBed: rain }, 2),
-    ).toBe(0);
   });
 });
 

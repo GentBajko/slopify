@@ -18,13 +18,11 @@ import {
 import type { Stage, StageSource } from "../admission/model.js";
 import { projectById, stagesOf } from "../admission/repo.js";
 import { resetStage } from "../admission/stage-writes.js";
-import { storeArticleText } from "../article/store.js";
 import { currentRevisionId } from "../revisions/repo.js";
 import { outputPath } from "../storage/layout.js";
-import type { Output, OutputRole } from "../storage/model.js";
+import type { Output } from "../storage/model.js";
 import { pieceFile } from "../storage/reconcile.js";
 import { deleteOutput, outputsOf } from "../storage/repo.js";
-import { storeText } from "../storage/staging.js";
 import type { RerunAction } from "./cascade.js";
 import { redoPlan } from "./cascade.js";
 
@@ -50,8 +48,6 @@ export type RerunRefusal =
   | "running"
   | "not-rerunnable"
   | "not-retryable"
-  | "no-article"
-  | "empty-article"
   | "unknown-image"
   | "last-image";
 
@@ -62,10 +58,6 @@ const anyObject = z.record(z.string(), z.unknown());
 export type RerunResult =
   | { readonly ok: true; readonly redone: readonly StageKind[] }
   | { readonly ok: false; readonly reason: RerunRefusal };
-
-// What an article edit replaces. `instructions` is not among them: that row records what
-// was actually sent to the model, and an edit did not send anything.
-const articleRoles: readonly OutputRole[] = ["article_md", "article_txt", "sources", "glossary"];
 
 // Retry is offered on a stage that stopped short,
 // and a canceled stage resumes exactly as a failed one does.
@@ -99,43 +91,6 @@ export function rerunStage(deps: RerunDeps, projectId: string, kind: StageKind):
     return { ok: false, reason: "not-rerunnable" };
   }
   return apply(deps, projectId, { kind: "rerun", stage: kind }, loaded);
-}
-
-// The inline editor replaces the stored markdown; the plain-text narration source and the
-// sources and glossary files are rebuilt; then audio, LLM-mode intro/outro text, the
-// LLM-written thumbnail and the video re-run, leaving prompt-based images untouched.
-//
-// ceiling: the LLM-mode intro and outro texts are *not* rewritten from the edited article.
-// Only the article stage writes them, and any run of that stage regenerates the whole
-// article - which would throw away the edit that triggered it. The audio does re-narrate
-// the kept entry text, so the video is whole; the upgrade is a mode on the article stage
-// that keeps the stored article and rewrites the entries alone.
-export function editArticle(deps: RerunDeps, projectId: string, markdown: string): RerunResult {
-  const loaded = load(deps, projectId);
-  if (!loaded.ok) {
-    return loaded;
-  }
-  const article = stageOf(loaded.stages, "article");
-  if (article === undefined || (article.state !== "done" && article.state !== "provided")) {
-    return { ok: false, reason: "no-article" };
-  }
-  const text = markdown.trim();
-  if (text === "") {
-    // A project keeps one output per stage; an empty article would leave the audio stage
-    // with nothing to narrate and no way back except another edit.
-    return { ok: false, reason: "empty-article" };
-  }
-  return apply(deps, projectId, { kind: "article-edit" }, loaded, () => {
-    const replaced = loaded.outputs.filter((output) => articleRoles.includes(output.role));
-    for (const output of replaced) {
-      deleteOutput(deps.db, output.id);
-    }
-    // The four files are written back under the names they already had, so the write
-    // replaces rather than leaving a second version beside the first.
-    storeText(deps, { projectId, stageKind: "article", role: "article_md", text });
-    storeArticleText(deps, { projectId, markdown: text });
-    return replaced.map((output) => output.path);
-  });
 }
 
 // One image is removed from the set, at least one image has to remain, and the video

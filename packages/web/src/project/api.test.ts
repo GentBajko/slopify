@@ -5,7 +5,6 @@ import { fakeFetch, jsonAnswer, problemAnswer, testOrigin } from "@/test-app";
 import {
   cancelRun,
   deleteImage,
-  readOutputText,
   regenerateImage,
   rerunStage,
   retryStage,
@@ -93,20 +92,5 @@ describe("the project page's actions", () => {
     await expect(
       cancelRun(api({ "POST /api/projects/p1/cancel": problemAnswer("boom", 500) }), "p1", control),
     ).rejects.toThrow("boom");
-  });
-
-  it("reads an output file as text from its asset URL", async () => {
-    const client = api({
-      "GET /files/p1/notes": () =>
-        new Response("Chapter 1 of 7", { status: 200, headers: { "content-type": "text/plain" } }),
-    });
-    expect(await readOutputText(client, "p1", "notes")).toBe("Chapter 1 of 7");
-  });
-
-  it("names the problem when a file is recorded but gone from disk", async () => {
-    const gone = "This file is recorded but is no longer on disk; re-run the stage.";
-    await expect(
-      readOutputText(api({ "GET /files/p1/notes": problemAnswer(gone, 404) }), "p1", "notes"),
-    ).rejects.toThrow(gone);
   });
 });

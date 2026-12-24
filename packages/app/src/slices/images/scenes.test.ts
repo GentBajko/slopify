@@ -5,7 +5,6 @@ import {
   pictureKind,
   sceneCountOf,
   sceneMessages,
-  usesLegacyScene,
   usesScene,
   usesSlopifyScene,
   wantsSceneDetails,
@@ -84,8 +83,6 @@ it("puts the scene where the prompt asks, or after its first paragraph, and drop
 });
 
 it("knows the old and the new scene keywords apart", () => {
-  expect(usesLegacyScene("{{Scene}}")).toBe(true);
-  expect(usesLegacyScene("{{Slopify_Scene}}")).toBe(false);
   expect(usesSlopifyScene("{{Slopify_Mood}}")).toBe(true);
   expect(usesSlopifyScene("{{Scene}}")).toBe(false);
   expect(usesScene("{{Slopify_Scene}}")).toBe(true);

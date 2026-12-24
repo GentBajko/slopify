@@ -7,7 +7,6 @@ import {
   positionOf,
   textEntryProblems,
   upgradeLegacy,
-  usesLegacy,
 } from "./rules.js";
 
 describe("keywordProblems", () => {
@@ -90,13 +89,6 @@ describe("keywordProblems", () => {
 
   it("ignores malformed slots, which the slot lint reports", () => {
     expect(keywordProblems("{{Slopify_X", "image")).toEqual([]);
-  });
-});
-
-describe("usesLegacy", () => {
-  it("says which old names a body uses", () => {
-    expect(usesLegacy("{{Scene}} and {{ Appearance }}")).toEqual(["Scene", "Appearance"]);
-    expect(usesLegacy("{{Slopify_Scene}}")).toEqual([]);
   });
 });
 
