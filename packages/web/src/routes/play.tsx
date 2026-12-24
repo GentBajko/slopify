@@ -2,70 +2,55 @@ import { render } from "@app/slices/admission/substitute.js";
 import { topicKeywords } from "@app/slices/project-templates/one-off.js";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/app-context";
 import { channelsQuery, defaultChannelId } from "@/channels/api";
 import { useCurrentChannel } from "@/channels/current";
 import { channelOfTemplate } from "@/channels/members-tabs";
-import { Button } from "@/components/kit/button";
 import { Callout } from "@/components/kit/callout";
-import { useCommand } from "@/components/kit/command-palette";
 import { Drawer } from "@/components/kit/drawer";
-import { Field, Input } from "@/components/kit/field";
-import { PageHeader, Workspace } from "@/components/kit/layout";
+import { Workspace } from "@/components/kit/layout";
 import { StartFromPicture } from "@/designs/start";
-import { PlayLanguage } from "@/language/play-language";
 import { usePlayDraft } from "@/lib/form-drafts";
 import { modelsKey, modelsQuery, type ProviderModels } from "@/lib/models";
-import { shortcuts } from "@/lib/shortcuts";
-import { exactTime, startedAt } from "@/lib/utils";
-import { admission, fixOf, keywordOrigins } from "@/play/admission";
-import { BrandKitControls, ChannelFor, useDraftCast } from "@/play/channel-picker";
+import { admission, keywordOrigins } from "@/play/admission";
+import { ChannelFor, useDraftCast } from "@/play/channel-picker";
 import { checkpointTarget } from "@/play/checkpoints";
-import { ContentSection } from "@/play/content-section";
+import { CreateHeader } from "@/play/create-header";
 import { usePlaySession } from "@/play/draft-context";
-import { DraftList } from "@/play/draft-list";
-import { templateProviderDefaults } from "@/play/draft-state";
+import { fieldProblems } from "@/play/field-problems";
 import { focusPlayField, playFieldTarget } from "@/play/field-targets";
-import { KeywordBlock } from "@/play/keywords";
-import { outputKindOf, publishes, rowShown } from "@/play/output-kind";
+import { outputKindOf, rowShown } from "@/play/output-kind";
 import { OutputPicker } from "@/play/output-picker";
-import {
-  ExtrasSection,
-  ImagesSection,
-  NarrationSection,
-  VideoSection,
-} from "@/play/outputs-section";
-import { PausesAndChecks } from "@/play/pauses-and-checks";
-import { previewImageOf } from "@/play/preview-image";
-import { readiness, readinessProblems, type SetupProblem, setupProblems } from "@/play/problems";
+import { RowCommand, usePlayCommands } from "@/play/play-commands";
+import { readinessProblems, type SetupProblem, setupProblems } from "@/play/problems";
 import { ReviewSection } from "@/play/review-section";
 import { pendingReviewUpload, startLabel } from "@/play/review-state";
-import { rowOrigin, useTemplateOrigin } from "@/play/row-origin";
+import { useTemplateOrigin } from "@/play/row-origin";
+import { rowOrigins } from "@/play/row-origins";
+import { runPreview } from "@/play/run-preview";
 import { SaveTemplateDialog } from "@/play/save-template-dialog";
 import type { PlaySection } from "@/play/sections";
 import { SeenBefore } from "@/play/seen-before";
+import { setupEditors } from "@/play/setup-editors";
 import { SetupList, type SetupListRow } from "@/play/setup-list";
-import {
-  rowLabel,
-  rowOf,
-  rowSummary,
-  rowsOfSection,
-  type SetupRowId,
-  setupRows,
-} from "@/play/setup-rows";
+import { rowLabel, rowSummary, type SetupRowId, setupRows } from "@/play/setup-rows";
 import { MakeBar, MakeButton, StartRail, useNarrow, usePhone } from "@/play/start-rail";
-import { llmUsesOf, type PlayFormState, type Upload, type UploadSlot } from "@/play/state";
+import { llmUsesOf, type PlayFormState, type UploadSlot, withoutUpload } from "@/play/state";
 import { TemplateField, useAddableStarters, useStarterPick } from "@/play/template-field";
 import { templateLibrary } from "@/play/template-library";
 import { MoreVideos, TopicFields } from "@/play/topic-fields";
+import { useCoversKey } from "@/play/use-covers-key";
 import { useFirstRunDefaults } from "@/play/use-draft-session";
+import { useOpenRows } from "@/play/use-open-rows";
+import { usePlayTutorial } from "@/play/use-play-tutorial";
+import { useSeenFields } from "@/play/use-seen-fields";
+import { voiceToAdd } from "@/play/voice-to-add";
 import { entriesQuery, promptsQuery, providersQuery, settingsQuery, voicesQuery } from "@/queries";
 import { fontsKey, listFonts } from "@/subtitles/api";
 import { subtitlesFor } from "@/subtitles/config";
 import { templatesQuery } from "@/templates/api";
-import { useTutorial, useTutorialEvent, useTutorialProgress } from "@/tutorial/context";
-import { StylePreview } from "@/video/style-preview";
+import { useTutorial, useTutorialEvent } from "@/tutorial/context";
 
 export function PlayRoute() {
   const navigate = useNavigate();
@@ -133,10 +118,6 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
   // What the server marked when it refused the draft: a template deleted since it was
   // picked, or a rule the browser's copy could not see.
   const refused = session.review.fields;
-  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
-  // The typed fields (the topic, the keywords) the person typed in.
-  const [typedIn, setTypedIn] = useState<ReadonlySet<string>>(new Set());
-  const [open, setOpen] = useState<ReadonlySet<SetupRowId>>(new Set());
   const [adding, setAdding] = useState(false);
   const [variantOpen, setVariantOpen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -149,45 +130,13 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
   const leaving = useRef(false);
   const narrow = useNarrow();
   const phone = usePhone();
-  // Whether the open summary drawer covers the rail's Make button: a window too narrow for
-  // both side by side. Then the drawer carries the button in its foot, as on a phone.
   const summaryOpen = session.section === "review";
-  const [coversKey, setCoversKey] = useState(false);
-  useLayoutEffect(() => {
-    if (!summaryOpen) return;
-    const measure = (): void => {
-      const drawer = reviewHeading.current?.closest('[data-slot="drawer"]');
-      const key = root.current?.querySelector('[data-tour="play-start"]');
-      const panel = drawer?.getBoundingClientRect();
-      const button = key?.getBoundingClientRect();
-      setCoversKey(
-        panel !== undefined &&
-          button !== undefined &&
-          panel.left < button.right &&
-          panel.right > button.left,
-      );
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [summaryOpen]);
-  // Whether the Make button was pressed for this draft: only then does what the server refused
-  // about the topic turn the topic field red.
-  const [pressed, setPressed] = useState(false);
+  const coversKey = useCoversKey(root, reviewHeading, summaryOpen);
+  const seen = useSeenFields(session.activeId, () => setVariantOpen(null));
   const start = (): void => {
-    setPressed(true);
+    seen.press();
     void session.startRun();
   };
-  const touchedDraft = useRef(session.activeId);
-  useLayoutEffect(() => {
-    if (touchedDraft.current !== session.activeId) {
-      touchedDraft.current = session.activeId;
-      setTouched(new Set());
-      setTypedIn(new Set());
-      setVariantOpen(null);
-      setPressed(false);
-    }
-  }, [session.activeId]);
 
   const update = (patch: Partial<PlayFormState>): void => {
     setForm((current) => {
@@ -228,37 +177,14 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
     onCreated(id);
   }, [session.review.created, session.takeCreated, tutorialEvent, onCreated]);
 
-  // Completion follows the same field rules as the Make button, with selected prompts checked
-  // against the loaded library and pending uploads kept incomplete.
   const errors = result.ok ? refused : [...result.fields, ...refused];
-  const clear = (...prefixes: readonly string[]): boolean =>
-    !errors.some((error) =>
-      prefixes.some((prefix) => error.field === prefix || error.field.startsWith(`${prefix}.`)),
-    );
-  const promptExists = (kind: "article" | "image", name: string): boolean =>
-    choices.prompts.some((prompt) => prompt.kind === kind && prompt.name === name);
-  const uploadReady = (upload: Upload | undefined): boolean =>
-    upload?.file !== undefined && upload.error === undefined;
-  useTutorialProgress({
-    playArticleReady:
-      clear("sources.article", "articlePrompt", "provided.article") &&
-      (form.sources.article === "provide" || promptExists("article", form.articlePrompt)),
-    playAudioReady:
-      form.sources.audio === "off" ||
-      (clear("sources.audio", "audio", "provided.audio") &&
-        (form.sources.audio !== "provide" || uploadReady(form.provided.audio))),
-    playImagesReady:
-      form.sources.images === "off" ||
-      (clear("sources.images", "images", "imagePrompts", "provided.images") &&
-        (form.sources.images === "provide"
-          ? form.provided.images.every(uploadReady)
-          : form.imagePrompts.every((prompt) => promptExists("image", prompt.name)))),
-    playVideoReady: clear("sources.video"),
-    playSubtitlesReady: clear("subtitles") && !subtitleUploading,
-    playOptionsReady: clear("title", "format", "llm", "intro", "outro"),
-    playHasKeywords: fields.length > 0,
-    playKeywordsReady: clear("values"),
-    playReady: blocker === undefined && !session.review.starting,
+  usePlayTutorial({
+    form,
+    errors,
+    prompts: choices.prompts,
+    keywords: fields.length,
+    fontUploading: subtitleUploading,
+    ready: blocker === undefined && !session.review.starting,
   });
 
   // The row the text model sits in: the section of the first thing that needs it.
@@ -269,35 +195,17 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
     if (checkpoint !== undefined) return { section: "content", field: checkpoint.field };
     return playFieldTarget(field, form, batchItems, choices.entries, choices.prompts);
   };
-  // A field says what is wrong with it once it has been touched, or once the server refused
-  // it. What is typed (the topic, the keywords) turns red only once the person typed in it and
-  // left it, or pressed the Make button: going in and out of an empty box is not a mistake.
-  // The topic and the services say it in the words of their row and the hint ("Type what the
-  // video is about"), not the rule's.
-  const own = result.ok ? [] : result.fields;
-  const problem = (field: string): string | undefined => {
-    const canonical = target(field).field;
-    const found = errors.find((error) => {
-      if (target(error.field).field !== canonical) return false;
-      const left = touched.has(field) || touched.has(canonical);
-      if (error.field === "title" || error.field.startsWith("values."))
-        return (
-          (left && (typedIn.has(field) || typedIn.has(canonical))) ||
-          (refused.includes(error) && pressed)
-        );
-      return left || refused.includes(error);
-    });
-    if (found === undefined) return undefined;
-    const server = refused.includes(found) && !own.some((other) => other.field === found.field);
-    const formWords =
-      found.field === "title" ||
-      found.field.startsWith("values.") ||
-      ["llm", "audio", "images"].includes(found.field);
-    return server || !formWords ? found.message : (fixOf(form, found) ?? found.message);
-  };
+  const problem = fieldProblems({
+    form,
+    errors,
+    refused,
+    own: result.ok ? [] : result.fields,
+    seen,
+    canonical: (field) => target(field).field,
+  });
   const revealField = (field: string): void => {
     const found = target(field);
-    setTouched((current) => new Set([...current, field, found.field]));
+    seen.touch(field, found.field);
     // Another video's keywords open in their own side panel, over the form rather than the
     // summary.
     void session.navigate(
@@ -331,23 +239,7 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
     blocker,
     readinessFirst: readinessProblems(form, choices.entries, providerList, llmRow),
     providers: providerList,
-  }).map((one) => {
-    // A voice service with no voice saved here has nothing to pick from: the next thing to do
-    // is to add one (the link under the Voice select), not to pick.
-    const service = providerList.find((provider) => provider.id === form.audio.provider);
-    const none =
-      one.field === "audio.voice" &&
-      service !== undefined &&
-      voices.isSuccess &&
-      !voices.data.voices.some((voice) => voice.provider === service.id);
-    return none
-      ? {
-          ...one,
-          text: `Add a voice for ${service.displayName} in Settings`,
-          hint: `Add a voice for ${service.displayName} first`,
-        }
-      : one;
-  });
+  }).map((one) => voiceToAdd(one, form.audio.provider, providerList, voices.data?.voices));
   const problems = settling ? [] : missing;
   const rowProblem = (row: SetupRowId): SetupProblem | undefined =>
     problems.find((one) => one.row === row);
@@ -374,9 +266,6 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
     }
     revealField(fix.field);
   };
-  const isTopic = (field: string): boolean =>
-    (field === "title" && topics.length === 0) ||
-    topics.some((topic) => field === `values.${topic}`);
 
   // A part of the run that has nothing to set for this video is not a row at all: the
   // keywords when no prompt asks for one, the channel with only one channel.
@@ -384,106 +273,30 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
   const keywordsToSet =
     fields.length > topics.length ||
     (topics.length > 0 && !/^\s*\{\{[^{}]+\}\}\s*$/.test(form.title));
-  const visibleRows = setupRows.filter((row) => {
-    const flagged = rowProblem(row.id) !== undefined;
-    if (row.id === "title" && !keywordsToSet) return flagged;
-    if (row.id === "channel" && channelCount < 2) return flagged;
-    // With Article Off nothing is narrated, so the Narration row leaves Create.
-    if (row.id === "narration" && form.sources.article === "off") return flagged;
-    return rowShown(row.id, kind, { problem: flagged, open: open.has(row.id) });
+  const rowsOpen = useOpenRows({
+    root,
+    heading,
+    reviewHeading,
+    session,
+    settled: loaded && !starterComing,
+    touring: tutorial?.active === true,
+    rowsShown: (open) =>
+      setupRows.filter((row) => {
+        const flagged = rowProblem(row.id) !== undefined;
+        if (row.id === "title" && !keywordsToSet) return flagged;
+        if (row.id === "channel" && channelCount < 2) return flagged;
+        // With Article Off nothing is narrated, so the Narration row leaves Create.
+        if (row.id === "narration" && form.sources.article === "off") return flagged;
+        return rowShown(row.id, kind, { problem: flagged, open: open.has(row.id) });
+      }),
+    flagged: (row) => rowProblem(row) !== undefined,
+    topics,
+    llmRow,
+    variants: document.variants,
+    variantOpen,
+    openVariant: setVariantOpen,
   });
-
-  // The first row that needs something opens when a draft is opened; the rest stay folded
-  // until Change. Decided once per draft, after the lists the rules read and the first-run
-  // defaults have arrived (and not for a fresh draft the starter template is about to
-  // replace), so a row never folds away while it is being fixed.
-  // Brings a row's line into view when it is off screen, and leaves the page alone when not.
-  const showRow = (row: SetupRowId): void => {
-    requestAnimationFrame(() => {
-      root.current
-        ?.querySelector(`[data-setup-row="${row}"] [data-row-head]`)
-        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    });
-  };
-  const firstProblemRow = useRef<() => SetupRowId | undefined>(() => undefined);
-  firstProblemRow.current = () => visibleRows.find((row) => rowProblem(row.id) !== undefined)?.id;
-  // A fresh draft saved for the first time gets its id without being another draft, so only a
-  // new operation (open, new draft, discard) or a different id decides again.
-  const openedFor = useRef<{ readonly generation: number; readonly id: string | null } | null>(
-    null,
-  );
-  const generation = session.generation();
-  // Which draft the person (or a reveal) already opened a row in: the arrival choice leaves
-  // that alone, however late the lists it waits for arrive.
-  const rowsChosen = useRef<{ readonly generation: number; readonly id: string | null } | null>(
-    null,
-  );
-  const chooseRows = (): void => {
-    rowsChosen.current = { generation: session.generation(), id: session.activeId };
-  };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: decided once per opened draft.
-  useEffect(() => {
-    if (!loaded || starterComing) return;
-    const before = openedFor.current;
-    openedFor.current = { generation, id: session.activeId };
-    if (
-      before !== null &&
-      before.generation === generation &&
-      (before.id === session.activeId || before.id === null)
-    )
-      return;
-    // The guided tour opens the rows it points into itself.
-    if (tutorial?.active === true) return;
-    // A frame later, so what this draft's opening filled in by itself (the first-run defaults)
-    // is already counted.
-    requestAnimationFrame(() => {
-      const chosen = rowsChosen.current;
-      if (
-        chosen !== null &&
-        chosen.generation === generation &&
-        (chosen.id === session.activeId || chosen.id === null)
-      )
-        return;
-      const first = firstProblemRow.current();
-      setOpen(new Set(first === undefined ? [] : [first]));
-      if (first !== undefined) showRow(first);
-    });
-  }, [loaded, starterComing, session.activeId, generation]);
-  // A reveal (the hint under the button, the summary's links, Prompts → Make a video) opens
-  // the one row that holds the field, closing the others, then focuses it. A section without a
-  // field (the guided tour) opens that section's rows.
-  const focusSequence = useRef<number | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs for each reveal, and again once what holds the field is open.
-  useLayoutEffect(() => {
-    const reveal = session.reveal;
-    if (!reveal) focusSequence.current = null;
-    if (!reveal || reveal.sequence === focusSequence.current || !root.current) return;
-    const field = reveal.field;
-    const variant = field ? /^items\.([^.]+)(\.|$)/.exec(field)?.[1] : undefined;
-    if (reveal.section === "review") {
-      focusSequence.current = reveal.sequence;
-      if (field && focusPlayField(root.current, field)) return;
-      reviewHeading.current?.focus();
-      return;
-    }
-    if (variant !== undefined && document.variants.some((one) => one.id === variant)) {
-      if (variantOpen !== variant) {
-        setVariantOpen(variant);
-        return;
-      }
-    } else if (!(field && isTopic(field))) {
-      const owner = field ? rowOf(field, llmRow) : undefined;
-      const rows = owner === undefined ? rowsOfSection(reveal.section) : [owner];
-      if (rows.some((row) => !open.has(row))) {
-        chooseRows();
-        setOpen(owner === undefined ? new Set([...open, ...rows]) : new Set<SetupRowId>([owner]));
-        return;
-      }
-    }
-    focusSequence.current = reveal.sequence;
-    if (field && focusPlayField(root.current, field)) return;
-    heading.current?.focus();
-  }, [session.reveal, open, variantOpen]);
+  const visibleRows = rowsOpen.rows;
 
   const openSummary = (): void => {
     void session.navigate("review");
@@ -494,16 +307,7 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
     void session.attach(kind, files);
   };
   const onRemoveFile = (kind: UploadSlot, key: string): void => {
-    setForm((current) => ({
-      ...current,
-      provided:
-        kind === "images"
-          ? {
-              ...current.provided,
-              images: current.provided.images.filter((image) => image.key !== key),
-            }
-          : { ...current.provided, [kind]: undefined },
-    }));
+    setForm((current) => withoutUpload(current, kind, key));
   };
 
   // Nothing on this screen can be picked from a list that failed to arrive, so the failure
@@ -549,87 +353,24 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
       return listed === undefined ? null : listed.models.find((one) => one.id === model)?.name;
     },
   };
-  const editors: Readonly<Record<SetupRowId, SetupListRow["editor"]>> = {
-    title: (
-      <div className="flex min-w-0 flex-col gap-4 py-2">
-        {topics.length ? (
-          <Field label="Title pattern" tip="play.title-pattern" error={problem("title")}>
-            <Input
-              data-play-field="title"
-              value={form.title}
-              maxLength={200}
-              aria-invalid={problem("title") !== undefined}
-              onChange={(event) => update({ title: event.target.value })}
-            />
-          </Field>
-        ) : null}
-        <KeywordBlock
-          fields={fields}
-          origins={origins}
-          topics={topics}
-          hide={topics}
-          values={form.values}
-          problem={problem}
-          onChange={(name, value) => update({ values: { ...form.values, [name]: value } })}
-        />
-      </div>
-    ),
-    article: (
-      <div className="flex min-w-0 flex-col gap-4">
-        <ContentSection {...controls} entries={choices.entries} />
-        {form.sources.article === "off" ? null : <PlayLanguage />}
-      </div>
-    ),
-    narration: <NarrationSection {...controls} entries={choices.entries} onKeyword={revealField} />,
-    images: <ImagesSection {...controls} />,
-    video: <VideoSection {...controls} problemOf={problem} />,
-    outputs: <ExtrasSection {...controls} publishing={publishes(kind)} entries={choices.entries} />,
-    reviews: <PausesAndChecks problem={problem} />,
-    channel: <BrandKitControls />,
-  };
-  // A template's own channel is where it is listed, not a field of its setup: a draft made from
-  // it starts in that channel, which is the template's, not a change made here.
-  const templateSetup =
-    origin === undefined
-      ? undefined
-      : {
-          ...origin,
-          channelId:
-            origin.channelId ?? (template === undefined ? undefined : channelOfTemplate(template)),
-        };
-  // A service the template picked that can't be used here, which Create may have replaced.
-  const unusable = (service: string): boolean => {
-    const found = providerList.find((one) => one.id === service);
-    return found !== undefined && !readiness(found).ok;
-  };
+  const editors = setupEditors({
+    controls,
+    entries: choices.entries,
+    kind,
+    fields,
+    origins,
+    topics,
+    onKeyword: revealField,
+  });
+  const originOf = rowOrigins(document, origin, template, providerList);
   const rows: readonly SetupListRow[] = visibleRows.map((row) => ({
     id: row.id,
     label: rowLabel(row.id, kind),
     summary: rowSummary(row.id, form, summaryContext),
     problem: rowProblem(row.id)?.text,
-    origin:
-      templateSetup === undefined
-        ? undefined
-        : rowOrigin(row.id, document, templateSetup, unusable, templateProviderDefaults()) ===
-            "template"
-          ? `From ${template?.name ?? "the template"}`
-          : "Changed here",
+    origin: originOf(row.id),
     editor: editors[row.id],
   }));
-  // One row open at a time: opening a row folds the others, and it comes into view.
-  const setRow = (row: SetupRowId, next: boolean): void => {
-    chooseRows();
-    setOpen((current) => {
-      if (next) return new Set<SetupRowId>([row]);
-      const changed = new Set(current);
-      changed.delete(row);
-      return changed;
-    });
-    if (next) showRow(row);
-  };
-
-  // Every Create action in the command palette (Ctrl+K).
-  const pageVideoCount = document.variants.length + 1;
   const pendingUpload = pendingReviewUpload(document, session.view);
   const canStart =
     !session.review.starting &&
@@ -638,141 +379,32 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
         !session.review.pending &&
         hintProblems.length === 0 &&
         !pendingUpload));
-  useCommand({
-    id: "play.start",
-    title: startLabel(session.review, document),
-    group: "Create",
-    context: titleShown(form.title, form.values),
-    keywords: ["start", "queue", "run", "make", "go"],
-    run: () => {
-      if (canStart) start();
-      else if (hintProblems[0]) onFix(hintProblems[0]);
+  usePlayCommands({
+    title: titleShown(form.title, form.values),
+    videos: document.variants.length + 1,
+    startTitle: startLabel(session.review, document),
+    canStart,
+    start,
+    fixNext: () => {
+      if (hintProblems[0]) onFix(hintProblems[0]);
     },
-  });
-  useCommand({
-    id: "play.add-topic",
-    title: "Add another topic",
-    group: "Create",
-    context: `${String(pageVideoCount)} video${pageVideoCount === 1 ? "" : "s"}`,
-    keywords: ["more videos", "variation", "batch", "queue"],
-    run: () => setAdding(true),
-  });
-  useCommand({
-    id: "play.save-template",
-    title: "Save as template",
-    group: "Create",
-    keywords: ["template", "setup", "reuse"],
-    run: () => setSaving(true),
-  });
-  useCommand({
-    id: "play.review",
-    title: "See everything this run will do",
-    group: "Create",
-    keywords: ["summary", "review", "prompt", "check"],
-    // Bound by the palette's provider, from a field too: the label and the key are one.
-    shortcut: shortcuts.reviewSetup,
-    run: openSummary,
-  });
-  useCommand({
-    id: "play.template",
-    title: "Pick what to start from",
-    group: "Create",
-    keywords: ["template", "setup", "starter"],
-    run: () => {
+    addTopic: () => setAdding(true),
+    saveTemplate: () => setSaving(true),
+    openSummary,
+    pickTemplate: () => {
       if (root.current) focusPlayField(root.current, "template");
     },
   });
-  const previewOn = form.sources.video === "generate" && form.sources.images !== "off";
-  const drawn = previewImageOf(form, cast);
-  const captionMode = form.sources.audio === "off" ? "off" : form.subtitles.mode;
-  const fontName = summaryContext.fontName ?? "Barlow";
-  const preview = previewOn ? (
-    <StylePreview
-      // The dialog it opens in carries the title, "Preview with your captions and look".
-      titled={false}
-      drawnOn={drawn?.drawnOn}
-      settings={{
-        format: form.format,
-        subtitles: {
-          mode: captionMode,
-          fontId: form.subtitles.fontId,
-          fontSize: Number(document.form.subtitles.fontSize) || form.subtitles.fontSize,
-          position: form.subtitles.position,
-        },
-        videoEdit: form.videoEdit,
-        previewText: document.previewText,
-        image: drawn?.image,
-      }}
-    />
-  ) : undefined;
-  const previewLine =
-    captionMode === "burn-in"
-      ? `Captions: ${fontName} ${String(form.subtitles.fontSize)}, ${form.subtitles.position.replace(/-/g, " ")}`
-      : captionMode === "files"
-        ? "Captions: caption files only"
-        : "Captions: none";
+  const { preview, previewLine } = runPreview(form, document, cast, summaryContext.fontName);
 
   return (
     <div
       ref={root}
-      onBlurCapture={(event) => {
-        const field = (event.target as HTMLElement).dataset.playField;
-        if (field) setTouched((current) => new Set([...current, field]));
-      }}
-      // After the box's own change, never before it: a page drawn between the key and the
-      // box's change puts the box's old value back and the key is lost (React keeps a value
-      // it set as the one the change is measured against). Only the typed boxes count.
-      onChange={(event) => {
-        const field = (event.target as HTMLElement).dataset.playField;
-        if (
-          field !== undefined &&
-          (field === "title" || field.startsWith("values.")) &&
-          !typedIn.has(field)
-        )
-          setTypedIn((current) => new Set([...current, field]));
-      }}
+      {...seen.handlers}
       data-play-grid="true"
       className="min-w-0 max-[767px]:[&_button]:min-h-11 max-[767px]:[&_input:not([type=checkbox])]:min-h-11 max-[767px]:[&_select]:min-h-11 max-[767px]:[&_summary]:min-h-11"
     >
-      <PageHeader
-        title={
-          <span ref={heading} tabIndex={-1}>
-            Create
-          </span>
-        }
-        meta={
-          session.restored === undefined ? undefined : (
-            // Create reopened the draft this browser had open last: said, with the way out.
-            <span className="inline-flex flex-wrap items-center gap-x-2">
-              <span>
-                Your draft from{" "}
-                <time
-                  dateTime={session.restored.updatedAt}
-                  title={exactTime(session.restored.updatedAt)}
-                >
-                  {startedAt(session.restored.updatedAt)}
-                </time>
-              </span>
-              <span aria-hidden="true">·</span>
-              <Button variant="quiet" size="small" onClick={() => void session.newDraft()}>
-                New draft
-              </Button>
-            </span>
-          )
-        }
-        actions={
-          <>
-            {phone ? null : (
-              <Button variant="quiet" onClick={() => setSaving(true)}>
-                Save as template
-              </Button>
-            )}
-            <DraftList {...(phone ? { onSaveTemplate: () => setSaving(true) } : {})} />
-          </>
-        }
-        // On a phone the title and the Draft menu share one line.
-        className="sl-page-header--one-line"
-      />
+      <CreateHeader heading={heading} phone={phone} onSaveTemplate={() => setSaving(true)} />
       <Workspace
         className="sl-workspace--play"
         aside={
@@ -795,14 +427,7 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
           // Choosing what to make folds away the open rows that work doesn't use; changing a
           // stage inside a row never folds the row being edited.
           onPicked={(picked) =>
-            setOpen(
-              (current) =>
-                new Set(
-                  [...current].filter((row) =>
-                    rowShown(row, picked, { problem: false, open: false }),
-                  ),
-                ),
-            )
+            rowsOpen.keepOpen((row) => rowShown(row, picked, { problem: false, open: false }))
           }
         />
         <div data-tour="play-options" className="flex min-w-0 flex-col gap-3">
@@ -828,7 +453,7 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
         </div>
         <SeenBefore topics={topics} />
         {templateError ? <Callout tone="danger" title={templateError} /> : null}
-        <SetupList rows={rows} open={open} onChange={setRow} busy={settling} />
+        <SetupList rows={rows} open={rowsOpen.open} onChange={rowsOpen.setRow} busy={settling} />
         <StartFromPicture />
       </Workspace>
       <Drawer
@@ -858,30 +483,15 @@ export function PlayForm({ onCreated }: { readonly onCreated: (projectId: string
       {phone ? <MakeBar problems={hintProblems} onStart={start} onFix={onFix} /> : null}
       <SaveTemplateDialog open={saving} onClose={() => setSaving(false)} />
       {visibleRows.map((row) => (
-        <RowCommand key={row.id} id={row.id} label={rowLabel(row.id, kind)} onOpen={setRow} />
+        <RowCommand
+          key={row.id}
+          id={row.id}
+          label={rowLabel(row.id, kind)}
+          onOpen={rowsOpen.setRow}
+        />
       ))}
     </div>
   );
-}
-
-// "Change narration" and the rest in the command palette, one per setup row.
-function RowCommand({
-  id,
-  label,
-  onOpen,
-}: {
-  readonly id: SetupRowId;
-  readonly label: string;
-  readonly onOpen: (row: SetupRowId, open: boolean) => void;
-}): null {
-  useCommand({
-    id: `play.row.${id}`,
-    title: `Change ${label.toLowerCase()}`,
-    group: "Create",
-    keywords: ["open", "edit", "section", label],
-    run: () => onOpen(id, true),
-  });
-  return null;
 }
 
 // The title as the run will have it, for the command palette: the keywords filled in, or
