@@ -19,13 +19,14 @@ import { startAutopilot } from "./autopilot-timers.js";
 import { startBackgroundTimers } from "./background-timers.js";
 import { curateRegistry } from "./catalog/registry.js";
 import { type CatalogueStore, createCatalogueStore } from "./catalog/store.js";
+import { wireDesigns } from "./designs-wiring.js";
 import { createAutostart } from "./edge/autostart/index.js";
 import type { AutostartService } from "./edge/autostart/service.js";
 import { dockerFilesLayout, dockerFolderConfiguration } from "./edge/docker-install/activation.js";
 import { createHub, observedHub } from "./edge/events/hub.js";
 import { eventPresenter } from "./edge/events/visibility.js";
 import { createApp } from "./edge/http/app.js";
-import { createMutationLifecycle, drainMutationsWithDeadline } from "./edge/http/mutations.js";
+import { createMutationLifecycle } from "./edge/http/mutations.js";
 import { limitRequestTimes } from "./edge/http/timeouts.js";
 import { openFolder } from "./edge/open-folder.js";
 import { nodeTailscaleRun } from "./edge/remote-access/cli.js";
@@ -34,7 +35,7 @@ import { readHostLogin } from "./host-cli/status.js";
 import type { AudioPreviewStore } from "./kernel/audio-preview.js";
 import { createAudioPreviewStore } from "./kernel/audio-preview.js";
 import type { Clock } from "./kernel/clock.js";
-import { localTimeZone, systemClock } from "./kernel/clock.js";
+import { systemClock } from "./kernel/clock.js";
 import type { Config } from "./kernel/config/index.js";
 import { openDb } from "./kernel/db/index.js";
 import { migrate } from "./kernel/db/migrate.js";
@@ -74,6 +75,7 @@ import type { WorkRef } from "./kernel/runner/work.js";
 import { readVersion } from "./kernel/version.js";
 import { keptModels, modelSources } from "./model-catalog.js";
 import { modelUpkeep, wireModelChecks } from "./model-checks.js";
+import { createShutdown } from "./shutdown.js";
 import { projectPaused, projectTrashed } from "./slices/admission/repo.js";
 import { createBackupService } from "./slices/backups/service.js";
 import { queueWaiting } from "./slices/batch/index.js";
@@ -84,14 +86,6 @@ import {
   recoverCheckpointWork,
   settleReleasedCheckpoints,
 } from "./slices/checkpoints/recovery.js";
-import { dailySampleBudget } from "./slices/designs/budget.js";
-import { designCheckContext } from "./slices/designs/check-context.js";
-import { contextChecks, sampleCheck } from "./slices/designs/gate.js";
-import { runPdfWorker } from "./slices/designs/pdf-runner.js";
-import { createDesignRenderer } from "./slices/designs/render.js";
-import { createDesignRunner } from "./slices/designs/runner.js";
-import { createDesignSamples, type DesignSamples } from "./slices/designs/sample.js";
-import type { DesignDeps } from "./slices/designs/service.js";
 import type { TemplateMakeDeps } from "./slices/designs/template-make.js";
 import {
   createEpisodeMemoryWatcher,
@@ -126,7 +120,6 @@ import { currentRevisionId } from "./slices/revisions/repo.js";
 import { createLimitGate, resumeAfterRestart } from "./slices/run-cost/limits.js";
 import { createStandaloneMeter, createUsageMeter } from "./slices/run-cost/meter.js";
 import type { ScheduleDeps } from "./slices/schedules/model.js";
-import { refreshDesignSchedules } from "./slices/schedules/next-run.js";
 import { settleTerminalScheduleRuns } from "./slices/schedules/repo.js";
 import { createScheduleRunner } from "./slices/schedules/scheduler.js";
 import { nodeCliProbe } from "./slices/settings/cli-status.js";
@@ -150,37 +143,24 @@ import {
   type UnpackedExtension,
   unpackedExtensionDir,
 } from "./slices/studio/unpacked.js";
-import { previewPictures } from "./slices/style-preview/images.js";
-import { bundledSampleAssets } from "./slices/style-preview/narration.js";
-import { ffmpegStylePreview } from "./slices/style-preview/render.js";
-import { createStylePreviews, stylePreviewDir } from "./slices/style-preview/service.js";
 import { collectorEndpoint, httpPostEvents } from "./slices/telemetry/collector-client.js";
 import type { Flusher } from "./slices/telemetry/flush.js";
 import { createFlusher } from "./slices/telemetry/flush.js";
 import type { RecordEvent } from "./slices/telemetry/model.js";
 import type { TelemetryDeps } from "./slices/telemetry/record.js";
 import { record, skippingProjects } from "./slices/telemetry/record.js";
-import { makeBakeoff } from "./slices/template-studio/bakeoff-make.js";
-import { readStudioSettings } from "./slices/template-studio/budget.js";
-import { createDocumentSamples } from "./slices/template-studio/document-sample.js";
-import { createFreeSamples } from "./slices/template-studio/free.js";
-import { createLoudnessSamples } from "./slices/template-studio/loudness.js";
-import { sampleMaker } from "./slices/template-studio/make.js";
-import { makePaidSample } from "./slices/template-studio/paid.js";
 import { sampleProjects, templateSampleCheck } from "./slices/template-studio/repo.js";
-import { createSampleRunner } from "./slices/template-studio/runner.js";
-import { storedUnknownAcks } from "./slices/template-studio/save.js";
 import {
   notReadySentence,
   runnableTemplate,
   templateGate,
 } from "./slices/template-studio/schedule-gate.js";
-import { createPriceCache } from "./slices/template-studio/service.js";
 import type { VideoCodec, VideoCodecChoice } from "./slices/video/edit-settings.js";
 import { createNvencProbe, createSvtAv1Probe } from "./slices/video/encoder-probe.js";
 import { type NvencStatus, noNvenc, noSvtAv1, renderMachine } from "./slices/video/encoding.js";
 import { probeDurationMs, runFfmpegAt } from "./slices/video/ffmpeg.js";
 import { createRenderGate, type RenderGate } from "./slices/video/render-gate.js";
+import { wireTemplateSamples } from "./template-samples-wiring.js";
 import { wireUpdater } from "./update-wiring.js";
 import { watchActivation } from "./updater/candidate.js";
 import { isUpdateToken } from "./updater/model.js";
@@ -190,25 +170,6 @@ import { isUpdateToken } from "./updater/model.js";
 // stay queued.
 const flushDelayMs = 1000;
 const collectorTimeoutMs = 10_000;
-const mutationDrainTimeoutMs = 5_000;
-// ceiling: removing the serve handler is two quick tailscale calls; a hung Tailscale must not
-// hold the shutdown, and the next start removes or replaces what is left.
-const remoteAccessStopMs = 5_000;
-
-// ceiling: an image call usually answers within a minute; shutdown waits no longer than this
-// for one already sent, and the next start marks a step still making as stopped.
-const designIdleMs = 60_000;
-
-function withDeadline(work: Promise<void>, ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    void work.finally(() => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
-}
-
 export interface Boot {
   readonly paths: Paths;
   readonly url: string;
@@ -609,62 +570,17 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
           detail: "Scheduled jobs could not be advanced.",
         }),
     });
-    // Library → Templates → Open studio: its free samples, made one job at a time in the
-    // background (`slices/template-studio/runner.ts`).
-    const stylePreviews = createStylePreviews({
-      dir: stylePreviewDir(paths.dataDir),
-      render: ffmpegStylePreview({
-        ffmpeg,
-        paths,
-        log,
-        dir: stylePreviewDir(paths.dataDir),
-        // Encoded and prioritised as this computer's videos are (`slices/video/encoding.ts`).
-        machine: async () =>
-          (await renderMachine({ settings: readSettings({ db: runtimeDb, log }), nvenc, log }))
-            .machine,
-      }),
-      pictures: previewPictures({ db, paths }),
+    const studio = wireTemplateSamples({
+      db: runtimeDb,
+      paths,
       log,
-    });
-    const studioCache = join(paths.dataDir, "cache", "template-studio");
-    const loudnessSamples = createLoudnessSamples({
       ffmpeg,
-      dir: join(studioCache, "loudness"),
-      source: bundledSampleAssets().narration,
-      log,
-      priority: renderPriority,
+      nvenc,
+      renderPriority,
+      start: draftDeps,
+      rebuild,
+      emit: hub.emitGlobal,
     });
-    const documentSamples = createDocumentSamples({ dir: join(studioCache, "document") });
-    const freeSamples = createFreeSamples({
-      stylePreviews,
-      loudness: loudnessSamples,
-      documents: documentSamples,
-      loudnessDefault: () => readSettings({ db: runtimeDb, log }).loudness,
-    });
-    const studioPrices = createPriceCache();
-    // The unknown prices accepted on Save, shared by the studio's routes and its sample loop,
-    // and kept across restarts.
-    const studioAcks = storedUnknownAcks(db);
-    const sampleChanged = (templateId: string): void =>
-      hub.emitGlobal({ type: "template.sample", templateId });
-    const sampleRunner = createSampleRunner({
-      db,
-      log,
-      changed: sampleChanged,
-      make: sampleMaker({
-        db,
-        free: freeSamples,
-        prices: studioPrices,
-        review: draftDeps,
-        changed: sampleChanged,
-        // Paid samples run on their hidden project through the same engine as every project.
-        paid: (job, signal) =>
-          makePaidSample({ start: draftDeps, rebuild, acks: studioAcks }, job, signal),
-        // Compare models: copies of the sample, made one bake-off at a time on the same loop.
-        bakeoff: (job, signal) => makeBakeoff({ start: draftDeps, rebuild }, job, signal),
-      }),
-    });
-    sampleRunner.start();
     const mutations = createMutationLifecycle();
     const folderConfiguration = await dockerFolderConfiguration(process.env, paths.projects);
     const filesService = createFilesService({
@@ -769,82 +685,32 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
       selfUrl: () => assistantSelfUrl(config.host, listeningPort),
       container: hostCli !== undefined,
     });
-    // Library → Designs: paid pictures through the attempt wrapper, metered on the design;
-    // drawing in a child ffmpeg and PDFs in a forked worker, never on this thread.
-    // The template editor's samples hear when a sample's picture lands, to start the next.
-    let designSamples: DesignSamples | undefined;
-    const designService: DesignDeps = {
-      db,
+    const designs = wireDesigns({
+      db: runtimeDb,
+      paths,
       clock,
       ids,
-      paths,
       log,
-      emit: (event) => {
-        hub.emitGlobal(event);
-        if (event.type === "design.changed") designSamples?.designChanged(event.designId);
-      },
-    };
-    const designRenderer = createDesignRenderer({
-      db,
-      paths,
-      log,
-      clock,
       ffmpeg,
       runFfmpeg,
-      font: (fontId) => resolveFont(paths, fontId),
-      pdf: (job, signal) => runPdfWorker(job, signal),
-    });
-    const designRunner = createDesignRunner({
-      ...designService,
+      standalone,
       catalogue: () => catalogue.read(),
-      generate: ({ designId, ...call }) =>
-        standaloneImage(standalone, { ...call, owner: { kind: "design", id: designId } }),
-      shrink: (bytes) => designRenderer.shrink(bytes, AbortSignal.timeout(120_000)),
+      statuses: rebuild.providers,
+      emit: hub.emitGlobal,
     });
-    designRunner.recover();
+    designMake = designs.make;
     liveWork = () =>
       modelChecks.running().length > 0
         ? "the model checks"
         : assistant.turnsRunning() > 0
           ? "the assistant's answer"
           : undefined;
-    designMake = {
-      service: designService,
-      runner: designRunner,
-      catalogue: () => catalogue.read(),
-    };
-    designSamples = createDesignSamples({
-      service: designService,
-      runner: designRunner,
-      catalogue: () => catalogue.read(),
-      budget: () => dailySampleBudget(runtimeDb, log),
-      plans: () => readStudioSettings(runtimeDb).samplesUsePlans,
-      timeZone: () => localTimeZone(),
-    });
-    designSamples.recover();
-    const designChecks = designCheckContext({
-      resolveFont: (fontId) => resolveFont(paths, fontId),
-      providers: rebuild.providers,
-    });
     const app = createApp({
       assistant,
       autopilot,
-      designs: { service: designService, runner: designRunner, renderer: designRenderer },
+      ...designs.routes,
       // Pictures cut to a post's shape, in a child ffmpeg like the designs' drawing.
       social: { reshaper: createReshaper({ paths, ffmpeg, runFfmpeg, log }) },
-      designTemplates: {
-        service: designService,
-        runner: designRunner,
-        catalogue: () => catalogue.read(),
-        checks: async (templateId, doc, version) => [
-          ...(await contextChecks(doc, templateId, designChecks)),
-          sampleCheck(runtimeDb, templateId, version),
-        ],
-        samples: designSamples,
-        templateChanged: (templateId) => {
-          refreshDesignSchedules(runtimeDb, templateId, clock.now());
-        },
-      },
       autostart,
       remoteAccess,
       rebuild,
@@ -875,16 +741,7 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
       sendNotification,
       nvenc,
       audioPreviews,
-      stylePreviews,
-      templateStudio: {
-        free: freeSamples,
-        prices: studioPrices,
-        wake: sampleRunner.wake,
-        acks: studioAcks,
-        loudnessSource: loudnessSamples.source,
-        loudnessFile: loudnessSamples.file,
-        documentFile: documentSamples.file,
-      },
+      ...studio.routes,
       ...modelSources(registry),
       audition: (call, signal) => auditionVoice({ registry, clock, log, access }, call, signal),
       voiceLanguages: async (provider, voiceId, signal) => {
@@ -965,73 +822,41 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
           },
         )
       : Promise.resolve();
-    const open = db;
-    let stopping: Promise<void> | undefined;
     let stopActivation = (): void => {};
-    shutdown = (): Promise<void> => {
-      stopping ??= (async () => {
+    shutdown = createShutdown({
+      log,
+      server,
+      stopFirst: () => {
         notifier.close();
         episodes?.close();
         backgroundTimers.stop();
         modelChecks.stop();
         autopilot.stop();
-        const mutationDrain = mutations.stop();
-        const scheduleDrain = scheduleTicks.stop();
-        const topicDrain = scheduleRunner.stop();
-        // A local sample render is stopped and its job queued again at the next start.
-        const sampleDrain = sampleRunner.stop();
-        // A backup being written is stopped and its partial file removed, not waited for.
-        const backupDrain = backups.stop();
-        const serverClose = beginServerClose(server);
-        stopActivation();
-        // Slopify's serve handler goes with it, so no proxy points at a port another program
-        // could take while Slopify is stopped; the next start puts it back.
-        const remoteDrain = withDeadline(
-          remoteAccess.stop().catch((error: unknown) => {
-            log.write("warn", "remote-access.stop", { detail: causedBy(error) });
-          }),
-          remoteAccessStopMs,
-        );
+      },
+      // Admission closes before the listener; what each leaves unfinished is waited for.
+      mutations: mutations.stop,
+      drains: [scheduleTicks.stop, scheduleRunner.stop, studio.stop, backups.stop],
+      stopActivation: () => stopActivation(),
+      stopRemoteAccess: remoteAccess.stop,
+      stopSoon: () => {
         audioPreviews.close();
         modelPrefetch.abort();
-        try {
-          // Admission closes before the listener. Requests already admitted keep the
-          // database until their response settles; anything racing shutdown receives 503.
-          await drainMutationsWithDeadline(
-            mutationDrain,
-            serverClose.terminate,
-            mutationDrainTimeoutMs,
-          );
-          await scheduleDrain;
-          await topicDrain;
-          await sampleDrain;
-          await backupDrain;
-          await remoteDrain;
-          // An assistant turn left running would keep spending the person's plan.
-          await assistant.stopAll();
-          // A picture call already sent is paid for: let it land rather than lose it.
-          await withDeadline(designRunner.idle(), designIdleMs);
-          await runner.abortAll();
-          await episodes?.settled();
-        } finally {
-          serverClose.terminate();
-          try {
-            await serverClose.closed;
-          } finally {
-            // The pending timer is cancelled rather than awaited: a shutdown must not wait
-            // on the collector. A flush already in flight may land after the database
-            // closes and fail to mark its batch delivered, which costs one re-send that
-            // the collector deduplicates by event id.
-            flusher.stop();
-            await prefetching;
-            log.write("info", "shutdown");
-            open.close();
-            lock.release();
-          }
-        }
-      })();
-      return stopping;
-    };
+      },
+      stopAssistant: assistant.stopAll,
+      designsIdle: designs.idle,
+      stopRuns: async () => {
+        await runner.abortAll();
+        await episodes?.settled();
+      },
+      last: async () => {
+        flusher.stop();
+        await prefetching;
+      },
+      release: () => {
+        runtimeDb.close();
+        lock.release();
+      },
+    });
     if (pendingActivation)
       stopActivation = watchActivation(updater, candidateToken, shutdown, (message) =>
         log.write("warn", "update", { detail: message }),
@@ -1233,29 +1058,6 @@ function listen(app: Hono, config: Config, log: Log): Promise<ServerType> {
     limitRequestTimes(server);
     server.once("error", reject);
   });
-}
-
-function beginServerClose(server: ServerType): {
-  readonly closed: Promise<void>;
-  readonly terminate: () => void;
-} {
-  // An SSE response never ends by itself, and close() waits for every open connection,
-  // so admitted mutations drain first and then the remaining sockets are terminated.
-  const closed = new Promise<void>((resolve, reject) => {
-    server.close((error) => {
-      if (error === undefined || error === null) {
-        resolve();
-        return;
-      }
-      reject(error);
-    });
-  });
-  return {
-    closed,
-    terminate: () => {
-      if ("closeAllConnections" in server) server.closeAllConnections();
-    },
-  };
 }
 
 function portOf(server: ServerType): number | undefined {
