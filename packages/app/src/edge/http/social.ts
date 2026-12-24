@@ -38,6 +38,7 @@ import { fileResponse } from "./byte-range.js";
 import { extensionAuth } from "./extension-auth.js";
 import { idString } from "./ids.js";
 import { onInvalid, problem } from "./problem.js";
+import { unknownProject } from "./refusal.js";
 import { fromSlopifyPage } from "./same-page.js";
 
 // Posting to X, LinkedIn, Instagram, TikTok, Reddit and Bluesky (`slices/social`). The page's
@@ -67,7 +68,7 @@ const dueQuery = z.object({ hours: z.coerce.number().int().min(1).max(48).option
 const sitesBody = z.object({ sites: z.array(platformSchema).max(6) });
 
 export function socialRoutes(deps: AppDeps) {
-  const { allowOrigin, allowed, refused } = extensionAuth(deps.db);
+  const { allowOrigin, paired } = extensionAuth(deps.db);
   const media: MediaDeps = {
     db: deps.db,
     paths: deps.paths,
@@ -264,9 +265,7 @@ export function socialRoutes(deps: AppDeps) {
         allowOrigin(c, false);
         return c.body(null, 204);
       })
-      .get("/ext/next", zValidator("query", nextQuery, onInvalid), (c) => {
-        allowOrigin(c, false);
-        if (!allowed(c)) return refused(c);
+      .get("/ext/next", zValidator("query", nextQuery, onInvalid), paired, (c) => {
         const { platform, projectId } = c.req.valid("query");
         const next = nextPost(deps, platform, deps.clock.now(), projectId);
         if (next === undefined)
@@ -278,31 +277,33 @@ export function socialRoutes(deps: AppDeps) {
         changed(next.pack.projectId);
         return c.json(next);
       })
-      .get("/ext/packs/:projectId/:platform", zValidator("param", postParam, onInvalid), (c) => {
-        allowOrigin(c, false);
-        if (!allowed(c)) return refused(c);
-        const { projectId, platform } = c.req.valid("param");
-        const pack = packFor(deps, projectId, platform, deps.clock.now());
-        return pack === undefined ? unknownPost(c) : c.json(pack);
-      })
-      .get("/ext/files/:projectId/:file", zValidator("param", fileParam, onInvalid), async (c) => {
-        allowOrigin(c, false);
-        if (!allowed(c)) return refused(c);
-        const { projectId, file } = c.req.valid("param");
-        return served(
-          c,
-          await serveMedia(media, projectId, file, deps.clock.now(), c.req.raw.signal),
-        );
-      })
-      .get("/ext/due", zValidator("query", dueQuery, onInvalid), (c) => {
-        allowOrigin(c, false);
-        if (!allowed(c)) return refused(c);
+      .get(
+        "/ext/packs/:projectId/:platform",
+        zValidator("param", postParam, onInvalid),
+        paired,
+        (c) => {
+          const { projectId, platform } = c.req.valid("param");
+          const pack = packFor(deps, projectId, platform, deps.clock.now());
+          return pack === undefined ? unknownPost(c) : c.json(pack);
+        },
+      )
+      .get(
+        "/ext/files/:projectId/:file",
+        zValidator("param", fileParam, onInvalid),
+        paired,
+        async (c) => {
+          const { projectId, file } = c.req.valid("param");
+          return served(
+            c,
+            await serveMedia(media, projectId, file, deps.clock.now(), c.req.raw.signal),
+          );
+        },
+      )
+      .get("/ext/due", zValidator("query", dueQuery, onInvalid), paired, (c) => {
         const hours = c.req.valid("query").hours ?? 24;
         return c.json({ posts: duePosts(deps, deps.clock.now(), hours * 3_600_000) });
       })
-      .post("/ext/result", zValidator("json", resultBody, onInvalid), (c) => {
-        allowOrigin(c, false);
-        if (!allowed(c)) return refused(c);
+      .post("/ext/result", zValidator("json", resultBody, onInvalid), paired, (c) => {
         const body = c.req.valid("json");
         const result = reportPost(deps, body, deps.clock.now());
         if (!result.ok) return refusal(c, result);
@@ -311,15 +312,11 @@ export function socialRoutes(deps: AppDeps) {
           notify(postReadyNotice(result.pack), body.projectId);
         return c.json({ status: readPost(deps.db, body).state });
       })
-      .get("/ext/find-links", (c) => {
-        allowOrigin(c, false);
-        if (!allowed(c)) return refused(c);
+      .get("/ext/find-links", paired, (c) => {
         return c.json({ posts: linksToFind(deps, deps.clock.now()) });
       })
       // Which sites the extension may post on, as its options last granted them.
-      .post("/ext/sites", zValidator("json", sitesBody, onInvalid), (c) => {
-        allowOrigin(c, false);
-        if (!allowed(c)) return refused(c);
+      .post("/ext/sites", zValidator("json", sitesBody, onInvalid), paired, (c) => {
         writeExtensionSites(deps.db, c.req.valid("json").sites, deps.clock.now());
         return c.json(postingExtension(deps.db));
       })
@@ -332,13 +329,6 @@ function served(c: Context, result: Awaited<ReturnType<typeof serveMedia>>): Res
     "content-type": result.contentType,
     "content-disposition": `inline; filename="${result.filename.replace(/["\\]/g, "")}"`,
     "x-content-type-options": "nosniff",
-  });
-}
-
-function unknownProject(c: Context): Response {
-  return problem(c, {
-    status: 404,
-    detail: "This project no longer exists. Go back to Projects and open it again.",
   });
 }
 

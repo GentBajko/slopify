@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import {
   bearerToken,
   isExtensionOrigin,
@@ -11,8 +11,10 @@ import { problem } from "./problem.js";
 export interface ExtensionAuth {
   // The CORS headers for the extension: its own origin, echoed only when it is allowed.
   readonly allowOrigin: (c: Context, pairing: boolean) => void;
-  readonly allowed: (c: Context) => boolean;
   readonly refused: (c: Context) => Response;
+  // Lets only the paired extension through. It goes after a route's validators, so a malformed
+  // request is told so first.
+  readonly paired: MiddlewareHandler;
 }
 
 // The paired Slopify Studio extension's access to the `/ext` routes: every request carries the
@@ -40,5 +42,10 @@ export function extensionAuth(db: DatabaseSync): ExtensionAuth {
       detail:
         "The Slopify Studio extension isn't paired with this Slopify. Copy the pairing token from Slopify's Settings → YouTube Studio and posting into the extension's options and press Pair.",
     });
-  return { allowOrigin, allowed, refused };
+  const paired: MiddlewareHandler = async (c, next) => {
+    allowOrigin(c, false);
+    if (!allowed(c)) return refused(c);
+    await next();
+  };
+  return { allowOrigin, refused, paired };
 }

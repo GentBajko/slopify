@@ -2,7 +2,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { keyProbes } from "./adapters/key-probes.js";
 import { emptyLifecycle, type Lifecycle, retirementOf } from "./catalog/lifecycle.js";
 import type { Catalogue } from "./catalog/schema.js";
+import type { CatalogueStore } from "./catalog/store.js";
 import type { Clock } from "./kernel/clock.js";
+import { causedBy } from "./kernel/errors.js";
 import type { Log } from "./kernel/log.js";
 import { type ThinkingMode, thinkingModes } from "./kernel/ports/llm.js";
 import { type ModelInfo, type ProviderFamily, readinessIsUsable } from "./kernel/ports/model.js";
@@ -12,10 +14,12 @@ import { modelSources } from "./model-catalog.js";
 import { isVideoTarget, spentOn } from "./slices/model-checks/cost.js";
 import { createListing, type Listing } from "./slices/model-checks/listing.js";
 import type { ModelKey } from "./slices/model-checks/model.js";
+import { readChecks } from "./slices/model-checks/repo.js";
 import type { ModelChecker } from "./slices/model-checks/run.js";
 import { createModelChecks, type ModelChecks } from "./slices/model-checks/service.js";
 import {
   isLocalCliProvider,
+  isProviderId,
   type ProviderId,
   type ProviderStatus,
   systemVoiceProvider,
@@ -227,4 +231,52 @@ export async function lookAtModels(
 ): Promise<void> {
   if (checks.weeklyDue()) await checks.automatic("weekly");
   await lookForClis();
+}
+
+// Keeps the models current while the server runs, all of it in the background and never holding
+// a request or a run. The catalogue syncs at start, then whenever a day has passed since the
+// last check (looked at hourly, so a laptop that slept catches up); the checks look every time.
+export function modelUpkeep(deps: {
+  readonly db: DatabaseSync;
+  readonly log: Pick<Log, "write">;
+  readonly catalogue: Pick<CatalogueStore, "sync" | "syncDue">;
+  readonly enabled: boolean;
+  readonly checks: ModelChecks;
+  readonly listing: Listing;
+  readonly statuses: () => Promise<readonly ProviderStatus[]>;
+}): { readonly start: () => void; readonly tick: () => void } {
+  const { db, log, catalogue, checks } = deps;
+  const failed =
+    (event: string) =>
+    (error: unknown): void =>
+      log.write("warn", event, { detail: causedBy(error) });
+  const sync = (): void => {
+    if (!deps.enabled || !catalogue.sync) return;
+    catalogue.sync().then((status) => {
+      if (status.warning !== null)
+        log.write("warn", "model-catalog.sync", { detail: status.warning });
+      // A model new to the list may already be on the person's key's own list.
+      for (const provider of new Set(status.changes.added.map((added) => added.provider)))
+        if (isProviderId(provider))
+          void deps.listing.refresh(provider, true).catch(failed("model-checks.listing"));
+    }, failed("model-catalog.sync"));
+  };
+  const lookForClis = cliWatcher(
+    checks,
+    deps.statuses,
+    (provider) => readChecks(db, provider).length > 0,
+  );
+  const look = (): void => {
+    if (deps.enabled) lookAtModels(checks, lookForClis).catch(failed("model-checks"));
+  };
+  return {
+    start: () => {
+      sync();
+      look();
+    },
+    tick: () => {
+      if (catalogue.syncDue?.(Date.now()) === true) sync();
+      look();
+    },
+  };
 }

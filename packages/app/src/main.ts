@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -16,15 +16,12 @@ import { createSearchInterest } from "./adapters/interest/search-interest.js";
 import { nodeRunCli } from "./adapters/llm/run-cli.js";
 import { assistantSelfUrl, wireAssistant } from "./assistant-wiring.js";
 import { startAutopilot } from "./autopilot-timers.js";
+import { startBackgroundTimers } from "./background-timers.js";
 import { curateRegistry } from "./catalog/registry.js";
 import { type CatalogueStore, createCatalogueStore } from "./catalog/store.js";
 import { createAutostart } from "./edge/autostart/index.js";
 import type { AutostartService } from "./edge/autostart/service.js";
-import {
-  dockerActivationCommitted,
-  dockerFilesLayout,
-  dockerFolderConfiguration,
-} from "./edge/docker-install/activation.js";
+import { dockerFilesLayout, dockerFolderConfiguration } from "./edge/docker-install/activation.js";
 import { createHub, observedHub } from "./edge/events/hub.js";
 import { eventPresenter } from "./edge/events/visibility.js";
 import { createApp } from "./edge/http/app.js";
@@ -37,7 +34,7 @@ import { readHostLogin } from "./host-cli/status.js";
 import type { AudioPreviewStore } from "./kernel/audio-preview.js";
 import { createAudioPreviewStore } from "./kernel/audio-preview.js";
 import type { Clock } from "./kernel/clock.js";
-import { systemClock } from "./kernel/clock.js";
+import { localTimeZone, systemClock } from "./kernel/clock.js";
 import type { Config } from "./kernel/config/index.js";
 import { openDb } from "./kernel/db/index.js";
 import { migrate } from "./kernel/db/migrate.js";
@@ -76,10 +73,10 @@ import { type StandaloneDeps, standaloneImage, standaloneLlm } from "./kernel/ru
 import type { WorkRef } from "./kernel/runner/work.js";
 import { readVersion } from "./kernel/version.js";
 import { keptModels, modelSources } from "./model-catalog.js";
-import { cliWatcher, lookAtModels, wireModelChecks } from "./model-checks.js";
+import { modelUpkeep, wireModelChecks } from "./model-checks.js";
 import { projectPaused, projectTrashed } from "./slices/admission/repo.js";
 import { createBackupService } from "./slices/backups/service.js";
-import { pumpQueue, queueWaiting } from "./slices/batch/index.js";
+import { queueWaiting } from "./slices/batch/index.js";
 import { settleInterruptedCastImages } from "./slices/channels/cast-images.js";
 import { approveCheckpoint, type CheckpointRow } from "./slices/checkpoints/index.js";
 import {
@@ -102,7 +99,6 @@ import {
 } from "./slices/episodes/summarize.js";
 import { resolveFont } from "./slices/fonts/index.js";
 import { accessRecorder } from "./slices/model-checks/record.js";
-import { readChecks } from "./slices/model-checks/repo.js";
 import { decodePeaks } from "./slices/narration/peaks.js";
 import { projectLink } from "./slices/notifications/address.js";
 import { createNotificationSender } from "./slices/notifications/send.js";
@@ -114,7 +110,7 @@ import { continueHeldRun } from "./slices/rebuild/continue-held.js";
 import { createNarrationRetries } from "./slices/rebuild/narration-retry.js";
 import { recoverProject } from "./slices/rebuild/recovery.js";
 import { claimWork, finishWork, maySubmit } from "./slices/rebuild/repo.js";
-import { waitToRetry, wakeRetries } from "./slices/rebuild/retry.js";
+import { waitToRetry } from "./slices/rebuild/retry.js";
 import { createReviewRedos, reviewHold } from "./slices/rebuild/review-redo.js";
 import { agentReviewHold } from "./slices/rebuild/runtime-agent-review.js";
 import { materializeAdmittedWork } from "./slices/rebuild/runtime-materialize.js";
@@ -126,7 +122,6 @@ import {
   recordWorkProgress,
 } from "./slices/rebuild/runtime-store.js";
 import type { RebuildDeps } from "./slices/rebuild/service.js";
-import { releaseDueReviews } from "./slices/reviews/external-release.js";
 import { currentRevisionId } from "./slices/revisions/repo.js";
 import { createLimitGate, resumeAfterRestart } from "./slices/run-cost/limits.js";
 import { createStandaloneMeter, createUsageMeter } from "./slices/run-cost/meter.js";
@@ -135,19 +130,16 @@ import { refreshDesignSchedules } from "./slices/schedules/next-run.js";
 import { settleTerminalScheduleRuns } from "./slices/schedules/repo.js";
 import { createScheduleRunner } from "./slices/schedules/scheduler.js";
 import { nodeCliProbe } from "./slices/settings/cli-status.js";
-import { isLocalCliProvider, localCliConcurrency, providerIds } from "./slices/settings/model.js";
+import { isLocalCliProvider, localCliConcurrency } from "./slices/settings/model.js";
 import { readSettings } from "./slices/settings/playback.js";
 import { providerStatuses } from "./slices/settings/readiness.js";
-import { readSetting } from "./slices/settings/repo.js";
 import { createReshaper } from "./slices/social/reshape.js";
-import { arrangeChanged } from "./slices/storage/arrange.js";
 import { busyProjects } from "./slices/storage/backup-export.js";
 import { documentsDir, nodeDocumentsHost } from "./slices/storage/documents.js";
 import {
   createFilesService,
   ensureFilesFolders,
   filesLayoutOf,
-  filesMoveKey,
   settleFilesLocation,
 } from "./slices/storage/files-location.js";
 import { createPlaces, recoverPlaces } from "./slices/storage/places.js";
@@ -184,19 +176,14 @@ import {
   templateGate,
 } from "./slices/template-studio/schedule-gate.js";
 import { createPriceCache } from "./slices/template-studio/service.js";
-import { createTrashPurge } from "./slices/trash/service.js";
 import type { VideoCodec, VideoCodecChoice } from "./slices/video/edit-settings.js";
 import { createNvencProbe, createSvtAv1Probe } from "./slices/video/encoder-probe.js";
 import { type NvencStatus, noNvenc, noSvtAv1, renderMachine } from "./slices/video/encoding.js";
 import { probeDurationMs, runFfmpegAt } from "./slices/video/ffmpeg.js";
 import { createRenderGate, type RenderGate } from "./slices/video/render-gate.js";
+import { wireUpdater } from "./update-wiring.js";
 import { watchActivation } from "./updater/candidate.js";
-import { launchUpdate } from "./updater/install.js";
 import { isUpdateToken } from "./updater/model.js";
-import { npmCommand, updateCommitted } from "./updater/plan.js";
-import { publishedVersion } from "./updater/registry.js";
-import { createUpdater } from "./updater/service.js";
-import { workInProgress } from "./updater/work-in-progress.js";
 
 // ceiling: a burst of finished stages coalesces into one delivery a second later, and the
 // collector gets ten seconds to answer before the attempt is abandoned and the events
@@ -489,16 +476,6 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
       audioPreviews,
     });
     const updateDb = db;
-    const oldEntry = fileURLToPath(new URL("./edge/cli.js", import.meta.url));
-    const workerEntry = fileURLToPath(new URL("./edge/update-worker.js", import.meta.url));
-    let npm: Awaited<ReturnType<typeof npmCommand>> | undefined;
-    try {
-      npm = await npmCommand();
-    } catch {
-      log.write("warn", "update", {
-        detail: "npm is unavailable; in-app installation is disabled.",
-      });
-    }
     let shutdown = async (): Promise<void> => {
       throw new Error("The server is not ready.");
     };
@@ -508,81 +485,26 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
     let arrangeAllowed = !pendingActivation;
     // What an update waits for that only lives in memory; set once those parts are wired.
     let liveWork = (): string | undefined => undefined;
-    const updater = createUpdater({
-      ...(isUpdateToken(candidateToken)
+    const updater = await wireUpdater({
+      db: runtimeDb,
+      paths,
+      log,
+      version,
+      host: config.host,
+      port: () => listeningPort,
+      candidate: isUpdateToken(candidateToken)
         ? {
-            candidate: {
-              token: candidateToken,
-              pending: pendingActivation,
-              committed: () =>
-                dockerState === undefined
-                  ? updateCommitted(paths.dataDir, version, candidateToken)
-                  : dockerActivationCommitted(dockerState, candidateToken),
-              settle: () => {
-                arrangeAllowed = true;
-                try {
-                  const settled = reconcileStorage(updateDb, paths);
-                  log.write("info", "update", {
-                    detail: `activation storage reconciliation removed ${settled.orphanFiles} orphan files and ${settled.stagedFiles} staged files`,
-                  });
-                } catch {
-                  // The pointer is already committed, so storage maintenance can no longer
-                  // safely reject or roll back this candidate. A normal restart retries it.
-                  log.write("error", "update", {
-                    detail: "Storage reconciliation failed after update activation.",
-                  });
-                }
-              },
+            token: candidateToken,
+            pending: pendingActivation,
+            dockerState,
+            settled: () => {
+              arrangeAllowed = true;
             },
           }
-        : {}),
-      currentVersion: version,
-      previousUpdateFailed: process.env.SLOPIFY_UPDATE_FAILED === "1",
-      now: () => Date.now(),
-      latest: () =>
-        process.env.SLOPIFY_DISABLE_UPDATES === "1"
-          ? Promise.resolve(version)
-          : publishedVersion(globalThis.fetch),
-      unsupported: () =>
-        process.env.SLOPIFY_DISABLE_UPDATES === "1"
-          ? "Slopify in Docker is updated from the terminal: npx @gentbajko/slopify@latest update. It waits for running work, keeps a recovery copy of your data and puts the previous version back if the new one doesn't start."
-          : !existsSync(oldEntry) || !existsSync(workerEntry)
-            ? "Run Slopify from its installed package to use in-app updates."
-            : npm === undefined
-              ? "npm was not found, so in-app updates are off. Install Node.js with npm (https://nodejs.org), or update from the terminal: npx @gentbajko/slopify@latest"
-              : undefined,
-      // An update never installs while a job is going (`updater/work-in-progress.ts`).
-      busy: () =>
-        workInProgress(
-          updateDb,
-          (id) => runner.hasInflight?.(id) === true,
-          Date.now(),
-          liveWork,
-        ) !== undefined,
-      busyWith: () =>
-        workInProgress(updateDb, (id) => runner.hasInflight?.(id) === true, Date.now(), liveWork),
-      report: (message) => log.write("warn", "update", { detail: message }),
-      install: async (next, restarting) => {
-        if (npm === undefined) throw new Error("npm is unavailable.");
-        await launchUpdate(
-          workerEntry,
-          {
-            version: next,
-            token: randomBytes(32).toString("hex"),
-            previousVersion: version,
-            oldEntry,
-            dataDir: paths.dataDir,
-            cwd: process.cwd(),
-            host: config.host,
-            port: listeningPort,
-            npm: { file: npm.file, args: [...npm.args] },
-          },
-          async () => {
-            restarting();
-            await shutdown();
-          },
-        );
-      },
+        : undefined,
+      hasInflight: (id) => runner.hasInflight?.(id) === true,
+      liveWork: () => liveWork(),
+      shutdown: () => shutdown(),
     });
     const rebuild: RebuildDeps = {
       db,
@@ -897,7 +819,7 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
       catalogue: () => catalogue.read(),
       budget: () => dailySampleBudget(runtimeDb, log),
       plans: () => readStudioSettings(runtimeDb).samplesUsePlans,
-      timeZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      timeZone: () => localTimeZone(),
     });
     designSamples.recover();
     const designChecks = designCheckContext({
@@ -996,133 +918,28 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
       ...(hostCli === undefined ? { cliLogin: readHostLogin } : {}),
     });
     const server = await listen(app, config, log);
-    // An agent's review past its two hours passes without review; the deadline is a row, so
-    // the ones a restart left waiting are settled here first.
-    const releaseReviews = (): void => {
-      try {
-        releaseDueReviews({
-          db: updateDb,
-          now: () => clock.now(),
-          emit: hub.emit,
-          tick: runner.tick,
-          log,
-        });
-      } catch (error) {
-        log.write("error", "review.deadline", { detail: causedBy(error) });
-      }
-    };
-    releaseReviews();
-    const queueTimer = setInterval(() => {
-      const release = updater.beginMutation();
-      if (!release) return;
-      try {
-        pumpQueue(updateDb, runner);
-      } catch {
-        log.write("error", "batch.queue", { detail: "The batch queue could not advance." });
-      } finally {
-        release();
-      }
-    }, 1000);
-    const scheduleTimer = setInterval(() => {
-      void scheduleTicks.tick();
-    }, 15_000);
-    // A step waiting out a rate limit or a timeout runs again once its wait is over; the wait
-    // is in the database, so this also picks up the ones a restart left waiting.
-    const retryTimer = setInterval(() => {
-      const release = updater.beginMutation();
-      if (!release) return;
-      try {
-        wakeRetries(updateDb, clock, runner);
-        releaseReviews();
-      } catch (error) {
-        log.write("error", "stage.retry", { detail: causedBy(error) });
-      } finally {
-        release();
-      }
-    }, 5_000);
-    void scheduleTicks.tick();
-    // Once a minute is plenty for a daily slot; the decision itself (slices/backups/schedule)
-    // holds the first run back for a couple of minutes after a start.
-    // The model catalogue keeps itself current: once at start, then whenever a day has passed
-    // since the last check (looked at hourly, so a laptop that slept catches up).
-    const syncModels = (): void => {
-      if (!options.refreshModels || !catalogue.sync) return;
-      catalogue.sync().then(
-        (status) => {
-          if (status.warning !== null)
-            log.write("warn", "model-catalog.sync", { detail: status.warning });
-          // A model new to the list may already be on the person's key's own list.
-          for (const provider of new Set(status.changes.added.map((added) => added.provider)))
-            if (isProviderId(provider))
-              void modelListing.refresh(provider, true).catch((error: unknown) => {
-                log.write("warn", "model-checks.listing", { detail: causedBy(error) });
-              });
-        },
-        (error: unknown) => log.write("warn", "model-catalog.sync", { detail: causedBy(error) }),
-      );
-    };
-    syncModels();
-    // Model checks look hourly too: the weekly look, and a CLI that became usable. Both run in
-    // the background and never hold a request or a run.
-    const lookForClis = cliWatcher(
-      modelChecks,
-      rebuild.providers,
-      (provider) => readChecks(updateDb, provider).length > 0,
-    );
-    const lookForModels = (): void => {
-      if (!autoModelChecks) return;
-      lookAtModels(modelChecks, lookForClis).catch((error: unknown) =>
-        log.write("warn", "model-checks", { detail: causedBy(error) }),
-      );
-    };
-    lookForModels();
-    const modelTimer = setInterval(() => {
-      if (catalogue.syncDue?.(Date.now()) === true) syncModels();
-      lookForModels();
-    }, 60 * 60_000);
-    const backupTimer = setInterval(() => {
-      backups.tick().catch((error: unknown) => {
-        log.write("error", "backups.tick", { detail: causedBy(error) });
-      });
-    }, 60_000);
-    // Settings → Trash keeps deleted items 30 days; once a day (looked at hourly, and once at
-    // start) whatever is older goes for good, a project's folder with it.
-    const trashPurge = createTrashPurge({
-      db: updateDb,
+    const backgroundTimers = startBackgroundTimers({
+      db: runtimeDb,
       paths,
+      places,
       clock,
       log,
-      hasInflight: runner.hasInflight,
+      hub,
+      runner,
+      beginMutation: updater.beginMutation,
+      tickSchedules: scheduleTicks.tick,
+      tickBackups: backups.tick,
+      models: modelUpkeep({
+        db: runtimeDb,
+        log,
+        catalogue,
+        enabled: autoModelChecks,
+        checks: modelChecks,
+        listing: modelListing,
+        statuses: rebuild.providers,
+      }),
+      arrangeAllowed: () => arrangeAllowed,
     });
-    const purgeTrash = (): void => {
-      const release = updater.beginMutation();
-      if (!release) return;
-      try {
-        trashPurge.tick();
-      } catch (error) {
-        log.write("error", "trash.purge", { detail: causedBy(error) });
-      } finally {
-        release();
-      }
-    };
-    purgeTrash();
-    const trashTimer = setInterval(purgeTrash, 60 * 60_000);
-    // Each project whose title, version or files changed is arranged into its readable folder
-    // (`slices/storage/arrange.ts`) once nothing of it runs: a quarter second of it at a time,
-    // so the server keeps answering, and never while files move or an update installs.
-    const arrange = (): void => {
-      if (!arrangeAllowed || readSetting(updateDb, filesMoveKey) !== undefined) return;
-      const release = updater.beginMutation();
-      if (!release) return;
-      try {
-        arrangeChanged({ db: updateDb, paths, places, now: () => clock.now() }, 250);
-      } catch (error) {
-        log.write("error", "storage.arrange", { detail: causedBy(error) });
-      } finally {
-        release();
-      }
-    };
-    const arrangeTimer = setInterval(arrange, 5_000);
     listeningPort = portOf(server) ?? config.port;
     // Never awaited: Tailscale's answer must not hold the start-up. A problem is logged with
     // its fix and shown in Settings.
@@ -1155,13 +972,7 @@ export async function boot(config: Config, options: BootOptions = {}): Promise<B
       stopping ??= (async () => {
         notifier.close();
         episodes?.close();
-        clearInterval(queueTimer);
-        clearInterval(scheduleTimer);
-        clearInterval(retryTimer);
-        clearInterval(backupTimer);
-        clearInterval(trashTimer);
-        clearInterval(arrangeTimer);
-        clearInterval(modelTimer);
+        backgroundTimers.stop();
         modelChecks.stop();
         autopilot.stop();
         const mutationDrain = mutations.stop();
@@ -1459,10 +1270,6 @@ export function urlOf(host: string, port: number): string {
 
 // A stage can only be `running` at boot if the previous process died mid-run;
 // nothing auto-resumes, the user retries by hand.
-function isProviderId(id: string): id is (typeof providerIds)[number] {
-  return (providerIds as readonly string[]).includes(id);
-}
-
 export function markInterruptedStages(db: DatabaseSync, clock: Clock): number {
   const result = db
     .prepare(
