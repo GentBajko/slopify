@@ -6,6 +6,11 @@ describe("detectSlots", () => {
     expect(detectSlots("Write about {{  topic  }} today.").names).toEqual(["topic"]);
   });
 
+  // There is no escape: a backslash is an ordinary character and never hides a slot.
+  it("reads a slot after a backslash, with punctuation in its name", () => {
+    expect(detectSlots("\\{{a-b_c.d/e}}")).toEqual({ names: ["a-b_c.d/e"], errors: [] });
+  });
+
   it("keeps a space inside a name and keeps names case-sensitive", () => {
     expect(detectSlots("{{Middle of Words}} and {{middle of words}}").names).toEqual([
       "Middle of Words",

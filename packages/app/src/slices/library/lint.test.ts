@@ -6,34 +6,9 @@ function messages(body: string): readonly string[] {
   return lintPrompt({ kind: "article", name: "Dossier", body }).map((field) => field.message);
 }
 
-// The slot grammar, read through the save path that enforces it. The parser itself is
-// covered beside it in admission/substitute.test.ts.
-describe("lintPrompt slot grammar", () => {
-  // Whitespace immediately inside the braces is stripped.
-  it("accepts a slot padded with whitespace", () => {
-    expect(messages("Write about {{  topic  }}.")).toEqual([]);
-  });
-
-  // Internal spaces included, `{{Middle of Words}}`.
-  it("accepts a space in the middle of a name", () => {
-    expect(messages("{{Middle of Words}}")).toEqual([]);
-  });
-
-  // Names are case-sensitive, so two spellings are two slots, not a clash.
-  it("accepts two names that differ only by case", () => {
-    expect(messages("{{Topic}} and {{topic}}")).toEqual([]);
-  });
-
-  // A name may hold any character but `{`, `}` and a newline. There is no escape
-  // syntax, so a backslash is an ordinary character and never hides a slot.
-  it("accepts punctuation and a backslash inside a name", () => {
-    expect(messages("\\{{a-b_c.d/e}}")).toEqual([]);
-  });
-
-  it("accepts a body with no slots at all", () => {
-    expect(messages("Plain prose with a { brace and a } brace.")).toEqual([]);
-  });
-
+// What each mistake in a slot is told, and where. Which text is a slot is the parser's own,
+// covered in admission/substitute.test.ts.
+describe("lintPrompt slot messages", () => {
   // An unclosed `{{` is a lint error shown on the body.
   it("refuses an unclosed opener and says where it is", () => {
     expect(lintPrompt({ kind: "article", name: "D", body: "Line one\nabout {{topic" })).toEqual([
@@ -44,35 +19,9 @@ describe("lintPrompt slot grammar", () => {
     ]);
   });
 
-  // A name may not span a newline, so a closer on the next line never closes.
-  it("refuses an opener whose closer is on the next line", () => {
-    expect(messages("{{topic\n}}")).toEqual([
-      "The `{{` at line 1, column 1 is never closed. Add `}}` after the keyword name.",
-    ]);
-  });
-
-  // An empty `{{}}` is a lint error.
-  it("refuses an empty slot", () => {
-    expect(messages("a {{}} b")).toEqual([
-      "The keyword at line 1, column 3 has no name. Write a name between `{{` and `}}`.",
-    ]);
-  });
-
-  it("refuses a slot holding only whitespace", () => {
-    expect(messages("a {{   }} b")).toEqual([
-      "The keyword at line 1, column 3 has no name. Write a name between `{{` and `}}`.",
-    ]);
-  });
-
   // Braces nested inside a slot are a lint error.
   it("refuses braces nested inside a slot", () => {
     expect(messages("{{{{topic}}}}")).toEqual([
-      "The keyword at line 1, column 1 contains a brace. Keywords cannot be placed inside other keywords.",
-    ]);
-  });
-
-  it("refuses a single stray brace inside a slot", () => {
-    expect(messages("{{a}b}}")).toEqual([
       "The keyword at line 1, column 1 contains a brace. Keywords cannot be placed inside other keywords.",
     ]);
   });
@@ -82,10 +31,6 @@ describe("lintPrompt slot grammar", () => {
       "The keyword at line 1, column 1 has no name. Write a name between `{{` and `}}`.",
       "The `{{` at line 1, column 15 is never closed. Add `}}` after the keyword name.",
     ]);
-  });
-
-  it("reads a stray closing brace after a slot as ordinary text", () => {
-    expect(messages("{{topic}}}")).toEqual([]);
   });
 });
 

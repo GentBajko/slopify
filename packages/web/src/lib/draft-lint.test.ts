@@ -134,18 +134,6 @@ describe("slotNames", () => {
   it("lists each distinct name once, in order of appearance", () => {
     expect(slotNames("{{b}} {{a}} again {{b}}")).toEqual(["b", "a"]);
   });
-
-  it("strips the whitespace inside the braces and keeps the spaces inside the name", () => {
-    expect(slotNames("{{  Middle of Words  }}")).toEqual(["Middle of Words"]);
-  });
-
-  it("is case-sensitive", () => {
-    expect(slotNames("{{topic}} {{Topic}}")).toEqual(["topic", "Topic"]);
-  });
-
-  it("finds nothing in a body with no slots", () => {
-    expect(slotNames("plain text")).toEqual([]);
-  });
 });
 
 describe("bodyPieces", () => {

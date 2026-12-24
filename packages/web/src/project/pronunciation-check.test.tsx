@@ -1,5 +1,5 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { jsonAnswer, renderRouted, testDeps } from "@/test-app";
 import { NamesAheadNotice, NamesNarratedNotice } from "./pronunciation-check.js";
 
@@ -7,6 +7,16 @@ afterEach(cleanup);
 
 const gaps = "GET /api/projects/p1/pronunciations/gaps";
 const heard = "GET /api/projects/p1/pronunciations/heard";
+
+// For a notice that must stay away: it is only away once the answer it waits for has come.
+function answered(body: unknown) {
+  const answer = vi.fn(jsonAnswer(body));
+  const settled = async () => {
+    await waitFor(() => expect(answer).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+  return { answer, settled };
+}
 
 it("says in one line which names the voice will have to guess, with every mention a press away", async () => {
   renderRouted(
@@ -41,39 +51,43 @@ it("says in one line which names the voice will have to guess, with every mentio
 });
 
 it("holds nothing up once the narration is made: the upload section's line is the one that counts", async () => {
+  const { answer, settled } = answered({
+    revisionId: "r1",
+    ready: true,
+    narrated: true,
+    ahead: {
+      names: [{ name: "Belwar", plain: 1, possessive: 0, proper: true }],
+      mentions: 1,
+      proper: 1,
+    },
+    notice: "1 name in this article has no pronunciation anywhere",
+  });
   renderRouted(
     <NamesAheadNotice projectId="p1" />,
     testDeps({
-      [gaps]: jsonAnswer({
-        revisionId: "r1",
-        ready: true,
-        narrated: true,
-        ahead: {
-          names: [{ name: "Belwar", plain: 1, possessive: 0, proper: true }],
-          mentions: 1,
-          proper: 1,
-        },
-        notice: "1 name in this article has no pronunciation anywhere",
-      }),
+      [gaps]: answer,
     }),
   );
-  await waitFor(() => expect(screen.queryByText(/no pronunciation anywhere/)).toBeNull());
+  await settled();
+  expect(screen.queryByText(/no pronunciation anywhere/)).toBeNull();
 });
 
 it("says nothing at all when every name is pronounced", async () => {
+  const { answer, settled } = answered({
+    revisionId: "r1",
+    ready: true,
+    narrated: false,
+    ahead: { names: [], mentions: 0, proper: 0 },
+    notice: null,
+  });
   renderRouted(
     <NamesAheadNotice projectId="p1" />,
     testDeps({
-      [gaps]: jsonAnswer({
-        revisionId: "r1",
-        ready: true,
-        narrated: false,
-        ahead: { names: [], mentions: 0, proper: 0 },
-        notice: null,
-      }),
+      [gaps]: answer,
     }),
   );
-  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  await settled();
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 it("says what the voice guessed and what it was heard saying more than one way", async () => {
@@ -148,19 +162,21 @@ it("says what the voice guessed and what it was heard saying more than one way",
 });
 
 it("says nothing after a render whose names all came out right", async () => {
+  const { answer, settled } = answered({
+    revisionId: "r1",
+    narrated: null,
+    heard: null,
+    listened: false,
+    notice: null,
+  });
   renderRouted(
     <NamesNarratedNotice projectId="p1" />,
     testDeps({
-      [heard]: jsonAnswer({
-        revisionId: "r1",
-        narrated: null,
-        heard: null,
-        listened: false,
-        notice: null,
-      }),
+      [heard]: answer,
     }),
   );
-  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  await settled();
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 it("names what came out as another sound, and offers the one place that settles it", async () => {
