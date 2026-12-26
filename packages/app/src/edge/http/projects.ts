@@ -30,7 +30,7 @@ import { projectHolds } from "../../slices/reviews/holds.js";
 import { adoptBaseline } from "../../slices/revisions/adopt.js";
 import { currentRevisionId } from "../../slices/revisions/repo.js";
 import { limitWaitsByProject, listingWait } from "../../slices/run-cost/panel.js";
-import { outputsOf } from "../../slices/storage/repo.js";
+import { offeredOutputs } from "../../slices/storage/repo.js";
 import type { TrashDeps } from "../../slices/trash/model.js";
 import { trashProject } from "../../slices/trash/service.js";
 import { setAsideProjects, settledProjects, uploadedProjects } from "../../slices/uploads/repo.js";
@@ -181,7 +181,7 @@ export function projectRoutes(deps: AppDeps) {
                   : undefined;
             return activity === undefined ? stage : { ...stage, activity };
           }),
-          outputs: outputsOf(deps.db, project.id),
+          outputs: offeredOutputs(deps.db, project.id),
         });
       })
       // Moves the project to the trash (Settings → Trash) for 30 days; removing it for good is

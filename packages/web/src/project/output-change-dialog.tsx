@@ -24,6 +24,7 @@ export function OutputChangeDialog({
           outputId,
           now: change.now,
           thumbnail,
+          noVideo: change.noVideo,
           price: change.price,
         });
   const deleting = change.asking === "delete-image";

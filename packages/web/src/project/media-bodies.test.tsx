@@ -144,10 +144,22 @@ it("deletes an image from its More menu, after asking", async () => {
 function mountRevisioned(
   regenerateNow: (workKeys: readonly string[]) => void,
   status: "done" | "running" = "done",
+  sources: Partial<BodyProps["project"]["config"]["sources"]> = {},
 ) {
   const requests: EditRequest[] = [];
   const { props: made, run } = props(pictures);
-  const given = { ...made, project: { ...made.project, status } };
+  const given = {
+    ...made,
+    ...(sources.images === undefined ? {} : { stage: { ...made.stage, source: sources.images } }),
+    project: {
+      ...made.project,
+      status,
+      config: {
+        ...made.project.config,
+        sources: { ...made.project.config.sources, ...sources },
+      },
+    },
+  };
   const base = revisionView();
   const view = {
     ...base,
@@ -156,7 +168,10 @@ function mountRevisioned(
       ...base.revision,
       config: {
         ...base.revision.config,
-        sources: { ...base.revision.config.sources, images: "generate" as const },
+        sources: {
+          ...given.project.config.sources,
+          images: sources.images ?? ("generate" as const),
+        },
       },
       content: {
         ...base.revision.content,
@@ -194,6 +209,30 @@ function mountRevisioned(
   );
   return { requests, run };
 }
+
+it.each(["generate", "provide"] as const)(
+  "names no video where none is made (images: %s)",
+  async (images) => {
+    mountRevisioned(() => undefined, "done", {
+      article: "off",
+      audio: "off",
+      images,
+      video: "off",
+    });
+    expect(await screen.findByText("2 images")).toBeTruthy();
+    expect(screen.getByText("Making a picture again is one paid image call.")).toBeTruthy();
+    await userEvent.click(await screen.findByRole("button", { name: /^Make all 2 images again/u }));
+    const all = await screen.findByRole("dialog", { name: "Make all 2 images again?" });
+    expect(within(all).queryByRole("checkbox")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/video|slideshow/iu);
+    await userEvent.click(within(all).getByRole("button", { name: "Keep them" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Make this image again for image 1" }),
+    );
+    await screen.findByRole("dialog", { name: "Make this image again?" });
+    expect(document.body.textContent).not.toMatch(/video|slideshow/iu);
+  },
+);
 
 it("makes every image again from the head's one button, with or without the video", async () => {
   const regenerateNow = vi.fn();

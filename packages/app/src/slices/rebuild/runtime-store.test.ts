@@ -235,6 +235,41 @@ it("holds a stopped invocation instead of reclaiming it on the runner's completi
   }
 });
 
+it("keeps a switched-off article off while the run's blank one is made", () => {
+  const h = revisionFixture();
+  try {
+    const config = {
+      ...h.config,
+      sources: { ...h.config.sources, article: "off" as const },
+      provided: {},
+    };
+    h.deps.db
+      .prepare("UPDATE projects SET config=? WHERE id=?")
+      .run(JSON.stringify(config), h.projectId);
+    for (const kind of stageKinds)
+      h.deps.db
+        .prepare("INSERT INTO stages(id,project_id,kind,source,state) VALUES (?,?,?,?,?)")
+        .run(kind, h.projectId, kind, sourceOf(config.sources, kind), "skipped");
+    const base = adoptBaseline(h.deps, h.projectId);
+    if (!base.ok) throw new Error("Missing baseline");
+    admitInitialRevision(h.deps, base.view, catalogue);
+    const state = () => {
+      projectStandings(h.deps, h.projectId);
+      return h.deps.db.prepare("SELECT state FROM stages WHERE id='article'").get()?.state;
+    };
+    const article = executionStages(h.deps, h.projectId).find((row) => row.kind === "article");
+    if (article === undefined) throw new Error("No article step");
+    expect(article.state).toBe("pending");
+    expect(state()).toBe("skipped");
+    finishWork(h.deps.db, article.work, "failed", "disk full");
+    expect(state()).toBe("failed");
+    finishWork(h.deps.db, article.work, "done", null);
+    expect(state()).toBe("skipped");
+  } finally {
+    h.close();
+  }
+});
+
 it("counts only spoken narration pieces on the Audio meter", () => {
   const h = revisionFixture();
   try {

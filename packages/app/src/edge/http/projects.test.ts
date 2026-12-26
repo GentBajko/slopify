@@ -484,6 +484,38 @@ describe("GET /api/projects", () => {
     expect(await (await app.request("/api/projects")).json()).toEqual({ projects: [] });
   });
 
+  // With Article off a run still makes a blank one for its other steps to read. Nobody asked for
+  // it, so the page and the list say the article is off and never offer the blank files.
+  it("reads a switched-off article as off once its blank files are made", async () => {
+    const { app, db } = harness();
+    db.exec(
+      'INSERT INTO projects VALUES (\'p1\',\'Lamp\',\'1:1\',\'{"title":"Lamp","format":"1:1","sources":{"research":"off","article":"off","audio":"off","images":"generate","thumbnail":"off","video":"off"},"imagePrompts":[],"values":{},"provided":{},"silenceGapSeconds":3,"rendered":{}}\',\'2026-09-01\',\'2026-09-01\')',
+    );
+    db.exec(
+      "INSERT INTO stages (id, project_id, kind, source, state) VALUES ('s1','p1','article','off','done'),('s2','p1','images','generate','failed')",
+    );
+    db.exec(
+      "INSERT INTO outputs(id,project_id,stage_kind,role,path,bytes,meta,created_at) VALUES ('o1','p1','article','article_md','article.md',0,'{}','today'),('o2','p1','article','article_txt','article.txt',0,'{}','today'),('o3','p1','images','image','1.png',9,'{}','today')",
+    );
+
+    const page = (await (await app.request("/api/projects/p1")).json()) as {
+      project: { status: string };
+      stages: readonly Stage[];
+      outputs: readonly { id: string }[];
+    };
+    expect(page.stages.map((stage) => [stage.kind, stage.state])).toEqual([
+      ["article", "skipped"],
+      ["images", "failed"],
+    ]);
+    expect(page.outputs.map((output) => output.id)).toEqual(["o3"]);
+    // The blank article is not something the run made, so its images failing is a failed run.
+    expect(page.project.status).toBe("failed");
+    const list = (await (await app.request("/api/projects")).json()) as {
+      projects: { status: string; progress: number }[];
+    };
+    expect(list.projects[0]).toMatchObject({ status: "failed", progress: 0 });
+  });
+
   // Running rows carry the thin meter under the row averaging stage progress. The share is
   // computed here, from the stage rows the list already reads to derive the status, so a row
   // costs one number rather than six stage rows.

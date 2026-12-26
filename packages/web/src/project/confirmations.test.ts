@@ -63,6 +63,18 @@ describe("the dialog in front of a destructive action", () => {
       );
   });
 
+  it("names no video where the project makes none", () => {
+    const pictures: readonly Destructive[] = [
+      { kind: "rerun", stage: "images", noVideo: true },
+      { kind: "rerun", stage: "thumbnail", noVideo: true },
+      { kind: "delete-image", outputId: "o1", noVideo: true },
+      { kind: "regenerate-image", outputId: "o1", noVideo: true, now: true },
+      { kind: "regenerate-image", outputId: "o1", noVideo: true, thumbnail: true },
+    ];
+    for (const action of pictures)
+      expect(confirmationFor(action).consequence).not.toMatch(/video|shorts/u);
+  });
+
   it("leads with the price where it is known", () => {
     expect(
       confirmationFor({

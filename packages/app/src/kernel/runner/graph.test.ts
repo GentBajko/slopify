@@ -150,6 +150,10 @@ describe("derive", () => {
     expect(
       derive(stages({ video: "skipped", audio: "skipped", article: "done", document: "failed" })),
     ).toBe("partial");
+    // A set of images with no article is there for its images.
+    const off = { video: "skipped", audio: "skipped", article: "skipped" } as const;
+    expect(derive(stages({ ...off, images: "done", thumbnail: "failed" }))).toBe("partial");
+    expect(derive(stages({ ...off, images: "failed" }))).toBe("failed");
     // Supplied narration is not something the run made.
     expect(derive(stages({ video: "skipped", audio: "provided", images: "failed" }))).toBe(
       "failed",

@@ -39,6 +39,19 @@ export function releases(kind: StageKind, dependency: StageKind, state: StageSta
   );
 }
 
+// How a stage's stored state reads. With Article off the run still makes a blank article for its
+// other steps to read, which is no part of what was asked for: it reads as off while it waits and
+// once it is made, and only trouble with it shows.
+export function standingState(stage: {
+  readonly kind: StageKind;
+  readonly source: string;
+  readonly state: StageState;
+  readonly retryAt?: string | null | undefined;
+}): StageState {
+  const quiet = stage.state === "done" || (stage.state === "pending" && !stage.retryAt);
+  return stage.kind === "article" && stage.source === "off" && quiet ? "skipped" : stage.state;
+}
+
 export interface StageStanding {
   readonly kind: StageKind;
   readonly state: StageState;
@@ -58,7 +71,7 @@ export interface StageStanding {
 // What a run is for, in order: the first of these the run asks for is the one that has to be
 // there for the run to count as finished. Anything else failing leaves it done with
 // problems rather than failed.
-const headline: readonly StageKind[] = ["video", "audio", "article"];
+const headline: readonly StageKind[] = ["video", "audio", "article", "images"];
 
 // Stage state is derived; an explicit persisted pause takes precedence while calls
 // drain. Completed independent images do not imply that a run was canceled. A stage

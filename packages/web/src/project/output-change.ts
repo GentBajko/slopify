@@ -41,6 +41,8 @@ export function useOutputChange(
   readonly viaEdit: boolean;
   // Regenerate saves a new version and leaves the video outdated, rather than re-rendering it.
   readonly now: boolean;
+  // The project makes no video, so the dialog names none.
+  readonly noVideo: boolean;
   // Whether the project's revision has loaded, so `act` takes the path it will keep taking.
   readonly ready: boolean;
   // The confirm dialog's first line: the paid image call and its price, or that the price
@@ -110,6 +112,7 @@ export function useOutputChange(
       (viaEdit && (requestEdit === undefined || regenerateNow === undefined)),
     viaEdit,
     now: viaEdit,
+    noVideo: view?.revision.config.sources.video === "off",
     ready: !revisioned || view !== undefined,
     price: imageCallsLine(price, 1),
   };

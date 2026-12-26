@@ -274,7 +274,12 @@ export function SectionMore({
   const copy =
     asking === undefined
       ? undefined
-      : confirmationFor({ kind: "rerun", stage: asking, price: rerunPrice(cost, asking) });
+      : confirmationFor({
+          kind: "rerun",
+          stage: asking,
+          price: rerunPrice(cost, asking),
+          noVideo: project.config.sources.video === "off",
+        });
   return (
     <>
       {rerunnable.map((stage) => (

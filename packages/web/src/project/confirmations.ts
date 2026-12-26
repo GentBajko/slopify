@@ -11,8 +11,14 @@ import type { StageKind } from "@app/kernel/pipeline.js";
 export type Destructive =
   | { readonly kind: "cancel" }
   // `price`: the line the dialog opens with, the paid calls and what they cost (`stage-price.ts`).
-  | { readonly kind: "rerun"; readonly stage: StageKind; readonly price?: string | undefined }
-  | { readonly kind: "delete-image"; readonly outputId: string }
+  // `noVideo`: the project makes no video, so the sentence names none.
+  | {
+      readonly kind: "rerun";
+      readonly stage: StageKind;
+      readonly price?: string | undefined;
+      readonly noVideo?: boolean;
+    }
+  | { readonly kind: "delete-image"; readonly outputId: string; readonly noVideo?: boolean }
   // `now`: a project with saved versions makes the picture at once and leaves the video
   // outdated, instead of rendering the video again.
   // `thumbnail`: the picture is a thumbnail, which no video shows; only the PDF's cover uses it.
@@ -21,6 +27,7 @@ export type Destructive =
       readonly outputId: string;
       readonly now?: boolean;
       readonly thumbnail?: boolean;
+      readonly noVideo?: boolean;
       readonly price?: string | undefined;
     }
   | { readonly kind: "save-article"; readonly markdown: string }
@@ -55,6 +62,13 @@ const rerunConsequence: Readonly<Record<StageKind, string>> = {
     "Makes the PDF again from the saved article and title; nothing else is made again, and the current PDF stays under Versions.",
 };
 
+// The same for a project that makes no video, where the sentence above names one.
+const rerunWithoutVideo: Readonly<Partial<Record<StageKind, string>>> = {
+  images:
+    "Draws every image made from a prompt again; pictures you supplied stay as they are, and the current images stay under Versions.",
+  thumbnail: "Draws the thumbnail again; the current one stays under Versions.",
+};
+
 function withPrice(consequence: string, price: string | undefined): string {
   return price === undefined ? consequence : `${price} ${consequence}`;
 }
@@ -71,14 +85,20 @@ export function confirmationFor(action: Destructive): Confirmation {
     case "rerun":
       return {
         title: "Make this step again?",
-        consequence: withPrice(rerunConsequence[action.stage], action.price),
+        consequence: withPrice(
+          (action.noVideo ? rerunWithoutVideo[action.stage] : undefined) ??
+            rerunConsequence[action.stage],
+          action.price,
+        ),
         verb: "Make it again",
         dismiss: "Keep what is there",
       };
     case "delete-image":
       return {
         title: "Delete this image?",
-        consequence: "Removes the image; the video is made again without it when the video is on.",
+        consequence: action.noVideo
+          ? "Removes the image from the project."
+          : "Removes the image; the video is made again without it when the video is on.",
         verb: "Delete image",
         dismiss: "Keep it",
       };
@@ -87,7 +107,9 @@ export function confirmationFor(action: Destructive): Confirmation {
         return {
           title: "Make the thumbnail again?",
           consequence: withPrice(
-            "Draws a new thumbnail from its prompt; the video and shorts are not touched, and the old one stays under Versions.",
+            action.noVideo
+              ? "Draws a new thumbnail from its prompt; the old one stays under Versions."
+              : "Draws a new thumbnail from its prompt; the video and shorts are not touched, and the old one stays under Versions.",
             action.price,
           ),
           verb: "Make it again",
@@ -96,9 +118,11 @@ export function confirmationFor(action: Destructive): Confirmation {
       return {
         title: "Make this image again?",
         consequence: withPrice(
-          action.now
-            ? "Draws a new image from its prompt; the video keeps the current one until the video is made again, and the old image stays under Versions."
-            : "Draws a new image from its prompt and makes the video again with it when the video is on.",
+          action.noVideo
+            ? "Draws a new image from its prompt; the old one stays under Versions."
+            : action.now
+              ? "Draws a new image from its prompt; the video keeps the current one until the video is made again, and the old image stays under Versions."
+              : "Draws a new image from its prompt and makes the video again with it when the video is on.",
           action.price,
         ),
         verb: "Make it again",

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { failureId, stageKinds, stageStates } from "../../kernel/pipeline.js";
-import type { StageProgress } from "../../kernel/runner/graph.js";
+import { type StageProgress, standingState } from "../../kernel/runner/graph.js";
 import { notTemplateSample } from "../template-studio/repo.js";
 import { admittedInItsState, parkedOnReview } from "./admitted-work.js";
 import type { Project, RunConfig, Stage } from "./model.js";
@@ -135,7 +135,7 @@ export function stageStandingsByProject(
     const parsed = standingRow.parse(row);
     const standing: StageProgress = {
       kind: parsed.kind,
-      state: parsed.state,
+      state: standingState({ ...parsed, retryAt: parsed.retry_at }),
       progressCurrent: parsed.progress_current,
       progressTotal: parsed.progress_total,
       source: parsed.source,
@@ -247,7 +247,7 @@ function toStage(row: z.infer<typeof stageRow>): Stage {
     projectId: row.project_id,
     kind: row.kind,
     source: row.source,
-    state: row.state,
+    state: standingState({ ...row, retryAt: row.retry_at }),
     failureReason: row.failure_reason,
     attemptCount: row.attempt_count,
     progressCurrent: row.progress_current,

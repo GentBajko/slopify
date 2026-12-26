@@ -22,7 +22,7 @@ import { adoptBaseline } from "../../slices/revisions/adopt.js";
 import { currentRevisionId } from "../../slices/revisions/repo.js";
 import { allowsCustomModel } from "../../slices/settings/models.js";
 import { providerStatuses } from "../../slices/settings/readiness.js";
-import { outputsOf } from "../../slices/storage/repo.js";
+import { offeredOutputs } from "../../slices/storage/repo.js";
 import type { AppDeps } from "./app.js";
 import { projectGone } from "./gone.js";
 import { idParam, idString } from "./ids.js";
@@ -80,7 +80,7 @@ export function actionRoutes(deps: AppDeps) {
         status: derive(stages, projectPaused(deps.db, projectId)),
       },
       stages,
-      outputs: outputsOf(deps.db, projectId),
+      outputs: offeredOutputs(deps.db, projectId),
     };
   };
   const controlled = (

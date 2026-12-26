@@ -4,7 +4,7 @@ import { desiredPlaces } from "./arrange.js";
 import { assetOf } from "./asset-name.js";
 import type { DownloadDeps } from "./downloads.js";
 import { outputPath } from "./layout.js";
-import { outputsOf, projectTitle } from "./repo.js";
+import { blankArticle, outputsOf, projectTitle } from "./repo.js";
 
 // A project's files as its folder is arranged (`arrange.ts`): Upload (what is published),
 // Working (what it was made from) and History (older versions). The place is where the file
@@ -67,6 +67,7 @@ export function projectFiles(
   return [...desiredPlaces(deps.db, projectId)]
     .flatMap(([stored, place]): ProjectFile[] => {
       const output = place.startsWith("History/") ? undefined : current.get(stored);
+      if (output !== undefined && blankArticle(output)) return [];
       const record = records.get(stored);
       const url =
         output !== undefined

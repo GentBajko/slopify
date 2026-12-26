@@ -480,6 +480,28 @@ it("moves a project arranged by an older layout into today's places once", async
   }
 }, 30000);
 
+it("keeps the blank article of a run with Article off out of Upload", async () => {
+  const { h, deps, places } = await arranged();
+  try {
+    arrangeChanged(deps);
+    const root = projectDir(h.deps.paths, h.projectId);
+    expect(filesUnder(root)).toContain("Upload/article.md");
+    h.deps.db.exec(
+      `UPDATE revision_outputs SET descriptor=json_set(descriptor,'$.bytes',0)
+       WHERE json_extract(descriptor,'$.role')='article_md'`,
+    );
+    // Arranged by the layout before this one, it is moved once.
+    const key = places.moves.arrangedKey(h.projectId) ?? "";
+    places.moves.arranged(h.projectId, key.replace(/^layout [0-9]+/u, "layout 2"));
+    expect(arrangeChanged(deps)).toEqual([h.projectId]);
+    expect(filesUnder(root)).not.toContain("Upload/article.md");
+    expect(filesUnder(root)).toContain("Working/Article/article.md");
+    expect(arrangeChanged(deps)).toEqual([]);
+  } finally {
+    h.close();
+  }
+}, 30000);
+
 it("keeps an older version's images in Upload, where no cleanup deletes them", async () => {
   const { h, deps } = await arranged();
   try {

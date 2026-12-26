@@ -16,6 +16,7 @@ import {
 } from "@/components/kit/media";
 import { SectionHead } from "@/components/kit/section-head";
 import { Badge } from "@/components/kit/status";
+import { plural } from "@/lib/format";
 import type { BodyProps } from "./body.js";
 import { outputsOf, roleOf } from "./body.js";
 import { ThumbnailTile, thumbnailName, thumbnailSlots } from "./body-thumbnail.js";
@@ -99,8 +100,9 @@ export function ImagesBody({ stage, companion, project, outputs, actions, busy }
         ? "Shown while the narration describes it"
         : (image.meta.prompt ??
           (image.role === "thumbnail" ? "Your own picture" : image.meta.promptName) ??
-          "Slideshow image"),
+          (project.config.sources.video === "off" ? "Image" : "Slideshow image")),
   }));
+  const noVideo = project.config.sources.video === "off";
   const imagesOn = stage.state !== "skipped";
   const running = stage.state === "running";
   const waiting =
@@ -111,7 +113,7 @@ export function ImagesBody({ stage, companion, project, outputs, actions, busy }
   const meta = [
     !imagesOn
       ? undefined
-      : `${String(all.length)} in the video${
+      : `${noVideo ? plural(all.length, "image") : `${String(all.length)} in the video`}${
           slots.length === 0
             ? ""
             : slots.length === 1
@@ -202,14 +204,17 @@ export function ImagesBody({ stage, companion, project, outputs, actions, busy }
           under the title row says why it has none. */}
       {shown.length === 0 || locked ? null : (
         <p className="m-0 text-small text-ink-2">
-          Making a picture again is one paid image call; the video shows it once the video is made
-          again.
+          {noVideo
+            ? "Making a picture again is one paid image call."
+            : "Making a picture again is one paid image call; the video shows it once the video is made again."}
         </p>
       )}
       {imagesOn && groups.length === 0 && waiting === 0 && slots.length === 0 ? (
         <p className="m-0 text-small text-ink-2">
           {stage.state === "pending"
-            ? "The images are made once the narration is timed."
+            ? project.config.sources.audio === "off"
+              ? "The images haven't been made yet."
+              : "The images are made once the narration is timed."
             : "No images have landed yet."}
         </p>
       ) : null}
@@ -339,6 +344,7 @@ function ImagesAgain({
   readonly busy: boolean;
   readonly locked: boolean;
 }): ReactElement | null {
+  const noVideo = project.config.sources.video === "off";
   const rerun = useRerunnable([stage]).length > 0;
   const now = useRegenerateAll(images, busy);
   const cost = useRunCost(project.id);
@@ -354,8 +360,8 @@ function ImagesAgain({
   // The dialog leads with the calls it makes and their price.
   const price = now?.price ?? imageCallsLine(imagePrice(cost, "images", count), count);
   const consequence = videoToo
-    ? confirmationFor({ kind: "rerun", stage: "images", price }).consequence
-    : `${price} Draws every image again now; the video keeps the current pictures until you make it again, and the current images stay under Versions.`;
+    ? confirmationFor({ kind: "rerun", stage: "images", price, noVideo }).consequence
+    : `${price} Draws every image again now; ${noVideo ? "" : "the video keeps the current pictures until you make it again, and "}the current images stay under Versions.`;
   return (
     <>
       <Button
@@ -397,7 +403,7 @@ function ImagesAgain({
           </>
         }
       >
-        {both ? (
+        {both && !noVideo ? (
           <div className="flex flex-col gap-1" {...helpScope}>
             <label className="flex items-center gap-2 text-small text-ink">
               <Checkbox
@@ -494,7 +500,7 @@ function ReferencePanel({
       <SectionHead
         as="h3"
         title="Establishing image"
-        meta="Not in the video: every image follows it for the look, palette and style"
+        meta="Every image follows it for the look, palette and style; it is not one of them"
         className="pb-0"
       >
         {remakes ? (

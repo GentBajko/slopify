@@ -36,6 +36,16 @@ it("lists each file with its group, place, path now and /files URL", () => {
     createdAt: "2026-09-10T00:00:00.000Z",
   };
   insertOutput(h.deps.db, video);
+  // A run with Article off makes a blank one for itself: not a file to offer.
+  writeFileSync(join(dir, "article.md"), "");
+  insertOutput(h.deps.db, {
+    ...video,
+    id: "o2",
+    stageKind: "article",
+    role: "article_md",
+    path: "article.md",
+    bytes: 0,
+  });
   expect(projectFiles(h.deps, h.projectId)).toEqual([
     {
       group: "Upload",

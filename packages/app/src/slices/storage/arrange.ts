@@ -15,6 +15,7 @@ import { pickedShortsOf } from "../shorts/clips.js";
 import { notTemplateSample } from "../template-studio/repo.js";
 import { backupsFolderName, projectDir, renderCacheFolder } from "./layout.js";
 import type { ProjectPlaces } from "./places.js";
+import { blankArticle } from "./repo.js";
 
 // Readable project folders. Each project's folder is named after its title, and each of its
 // files is put where a person looks for it:
@@ -54,8 +55,9 @@ export interface Arranged {
 const imageRoles: ReadonlySet<string> = new Set(["image", "animated_image", "short_image"]);
 
 // Raised when a role's place changes, so every project arranged by the older places is moved
-// once: 2 put every version's images the video and shorts show into Upload (3.18.1).
-const layoutVersion = 2;
+// once: 2 put every version's images the video and shorts show into Upload (3.18.1); 3 took the
+// blank article of a run with Article off out of it.
+const layoutVersion = 3;
 
 // What makes a project's arrangement current: the layout, its title, head version and files. A project
 // whose key is unchanged since it was last arranged is left alone.
@@ -265,6 +267,8 @@ interface Reference {
   readonly short: number | undefined;
   readonly createdAt: string;
   readonly current: boolean;
+  // The blank article a run with Article off makes for its other steps to read.
+  readonly blank: boolean;
 }
 
 // Stored path → its place (before any " (2)" for a clash).
@@ -307,6 +311,7 @@ export function desiredPlaces(db: DatabaseSync, projectId: string): ReadonlyMap<
       short: typeof meta?.short === "number" ? meta.short : undefined,
       createdAt: String(row.created_at),
       current: row.current === 1,
+      blank: isBlank(descriptor?.role, descriptor?.bytes),
     });
   }
   for (const row of db
@@ -325,11 +330,12 @@ export function desiredPlaces(db: DatabaseSync, projectId: string): ReadonlyMap<
       short: undefined,
       createdAt: String(row.created_at),
       current: row.current === 1,
+      blank: false,
     });
   }
   // A project from before versions: its outputs rows are its files, all current.
   for (const row of db
-    .prepare("SELECT path, role, created_at FROM outputs WHERE project_id=?")
+    .prepare("SELECT path, role, bytes, created_at FROM outputs WHERE project_id=?")
     .all(projectId))
     add({
       path: String(row.path),
@@ -339,6 +345,7 @@ export function desiredPlaces(db: DatabaseSync, projectId: string): ReadonlyMap<
       short: undefined,
       createdAt: String(row.created_at),
       current: headId === undefined,
+      blank: isBlank(String(row.role), row.bytes),
     });
   const out = new Map<string, string>();
   for (const reference of references.values()) {
@@ -353,6 +360,10 @@ export function desiredPlaces(db: DatabaseSync, projectId: string): ReadonlyMap<
     );
   }
   return out;
+}
+
+function isBlank(role: unknown, bytes: unknown): boolean {
+  return typeof role === "string" && typeof bytes === "number" && blankArticle({ role, bytes });
 }
 
 function placeFor(
@@ -385,7 +396,8 @@ function placeFor(
     case "document_pdf":
       return `Upload/document${extension}`;
     case "article_md":
-      return `Upload/article${extension}`;
+      // A blank one is nothing to publish: it stays with what the run works from.
+      return reference.blank ? `Working/Article/article${extension}` : `Upload/article${extension}`;
     case "audio_export":
       return `Upload/audio${extension}`;
     case "short_video": {

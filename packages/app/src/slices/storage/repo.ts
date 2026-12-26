@@ -52,6 +52,16 @@ export function outputsOf(db: DatabaseSync, projectId: string): Output[] {
     .map((row) => toOutput(outputRow.parse(row)));
 }
 
+// The files a person is offered: all but the blank article a run with Article off makes for its
+// other steps to read.
+export function offeredOutputs(db: DatabaseSync, projectId: string): Output[] {
+  return outputsOf(db, projectId).filter((output) => !blankArticle(output));
+}
+
+export function blankArticle(output: { readonly role: string; readonly bytes: number }): boolean {
+  return (output.role === "article_md" || output.role === "article_txt") && output.bytes === 0;
+}
+
 export function outputById(db: DatabaseSync, id: string): Output | undefined {
   const row = db.prepare("SELECT * FROM outputs WHERE id = ?").get(id);
   return row === undefined ? undefined : toOutput(outputRow.parse(row));

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { StageProgressEvent } from "../../kernel/events.js";
 import type { StageState } from "../../kernel/pipeline.js";
 import { stageKinds, stageStates } from "../../kernel/pipeline.js";
-import { optionalDeps, type StageStanding } from "../../kernel/runner/graph.js";
+import { optionalDeps, type StageStanding, standingState } from "../../kernel/runner/graph.js";
 import type { RunnerStage } from "../../kernel/runner/index.js";
 import type { WorkRef } from "../../kernel/runner/work.js";
 import { admittedStates, parkedKinds } from "../admission/admitted-work.js";
@@ -229,9 +229,10 @@ export function executionStandings(
           ? "provided"
           : "done"
         : "pending";
-    return state === "pending" && retryAt !== null
-      ? { kind, state, source, retryAt }
-      : { kind, state, source };
+    const shown = standingState({ kind, state, source, retryAt });
+    return shown === "pending" && retryAt !== null
+      ? { kind, state: shown, source, retryAt }
+      : { kind, state: shown, source };
   });
   const admitted = admittedStates(deps.db, projectId);
   const parked = parkedKinds(deps.db, projectId);
